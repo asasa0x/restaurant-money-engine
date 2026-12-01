@@ -413,12 +413,13 @@ class TestCustomerPageStatic(unittest.TestCase):
 
         for page in ("index.html", "order.html"):
             html = (frontend / page).read_text(encoding="utf-8")
+            self.assertIn("Pizza Club Sargodha", html)
             self.assertIn("Kachery Road, Near Circuit House, Awan Colony, Sargodha, Punjab, Pakistan", html)
-            self.assertIn("tel:+92483721655", html)
-            self.assertIn("tel:+92483729875", html)
             self.assertIn("tel:+923001100755", html)
             self.assertIn("https://www.facebook.com/profile.php?id=100057428110005", html)
-            self.assertIn("google.com/maps/dir/", html)
+            self.assertIn("© 2026 Pizza Club Sargodha. All rights reserved.", html.replace("&copy;", "©"))
+            self.assertNotIn("Platform Status", html)
+            self.assertNotIn("Built for High-Profit", html)
 
         index_html = (frontend / "index.html").read_text(encoding="utf-8")
         self.assertIn('id="mobile-nav-drawer"', index_html)

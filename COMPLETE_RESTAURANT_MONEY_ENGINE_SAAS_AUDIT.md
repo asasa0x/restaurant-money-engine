@@ -47,6 +47,7 @@
 35. [Actionable Audit & Improvement Plan (Supabase, Navbar, Responsive Design & Pizza Club Footer)](#35-actionable-audit--improvement-plan-supabase-navbar-responsive-design--pizza-club-footer)
 36. [Implementation & Verification Log (Phases 1–5)](#36-implementation--verification-log-phases-15)
 37. [Enterprise-Grade SaaS Security Implementation & Verification Report](#37-enterprise-grade-saas-security-implementation--verification-report)
+38. [Deployment Fix & Minimal Pizza Club Sargodha Footer Update](#38-deployment-fix--minimal-pizza-club-sargodha-footer-update)
 
 ---
 
@@ -1608,3 +1609,36 @@ Because this security run intentionally did not mutate live cloud infrastructure
 3. **Verify Production Environment Variables in Vercel:** Confirm `FLASK_ENV=production`, `FLASK_DEBUG=false`, strong 32+ char `SECRET_KEY`, backend-only `SUPABASE_SERVICE_ROLE_KEY`, and exact `CORS_ORIGINS` (your production domain only).
 4. **Configure Supabase Auth Password Reset Redirect URL:** In Supabase Dashboard → **Authentication → URL Configuration**, set the Site URL and Redirect URLs to your HTTPS production domain (`https://restaurant-money-engine.vercel.app`) so `POST /api/v1/auth/forgot-password` emails redirect safely.
 5. **Live Browser Verification:** After deploying to Vercel, open Chrome DevTools → **Application → Cookies / Local Storage** to confirm `rme_session` is set with `HttpOnly`, `Secure`, and `SameSite=Lax`, `localStorage` contains zero JWT tokens, and the unauthenticated dashboard shows the `#auth-lock-screen` card.
+
+
+---
+
+## 38. Deployment Fix & Minimal Pizza Club Sargodha Footer Update
+
+**Completed:** 2026-12-01
+
+### 38.1 Root Cause of Stale Production UI & Deployment Resolution
+
+- **Root Cause Confirmed:** Prior to deployment, all Section 36 & 37 changes were uncommitted locally while Vercel's latest production deployment (`restaurant-money-engine-2pl0lbj8e`) was 10 days old (commit `8f48909`) because GitHub auto-deploys (`vercel git connect`) were not connected to the Vercel project.
+- **Serving & Caching Fixes Applied:**
+  - Added `/dashboard` and `/app` rewrites + `Cache-Control: no-cache, must-revalidate` rules for HTML/CSS/JS in [`vercel.json`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/vercel.json) and [`backend/app.py`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/backend/app.py).
+  - Fixed undefined CSS variables (`--border` → `--border-color`, `--brand-dark` → `--bg-sidebar`) in [`frontend/css/style.css`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/frontend/css/style.css).
+  - Fixed local non-5000 Flask port API base detection in [`frontend/js/api.js`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/frontend/js/api.js), [`frontend/js/customer-order.js`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/frontend/js/customer-order.js), and [`frontend/js/led.js`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/frontend/js/led.js) so same-origin requests comply with `connect-src 'self'`.
+  - Added `'wasm-unsafe-eval'` and `worker-src 'self' blob:` to CSP in [`backend/app.py`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/backend/app.py) for browser-side Tesseract.js OCR compatibility.
+
+### 38.2 Minimal Pizza Club Sargodha Footer Redesign
+
+- **Simplified Footer Structure ([`frontend/index.html`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/frontend/index.html), [`frontend/order.html`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/frontend/order.html), [`frontend/css/style.css`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/frontend/css/style.css), [`frontend/css/order.css`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/frontend/css/order.css)):**
+  - **Removed:** Long restaurant introduction paragraphs, duplicate dashboard/guest navigation columns, section headings (`Navigation`, `Visit & Contact`, `Platform Status`, `Quick Links`), repeated phone numbers, directory disclaimer text, and decorative tagline/clutter.
+  - **Retained Only:**
+    1. Pizza Club Sargodha logo (`assets/logo.png?v=3`) and brand name.
+    2. Address (`Kachery Road, Near Circuit House, Awan Colony, Sargodha, Punjab, Pakistan`, linked cleanly to Google Maps directions).
+    3. Essential contact number (`+92 300 1100755`, clickable `tel:+923001100755`).
+    4. Clean inline SVG Facebook icon button (`https://www.facebook.com/profile.php?id=100057428110005`).
+    5. Simple copyright line (`© 2026 Pizza Club Sargodha. All rights reserved.`).
+  - **Styling & Cache Busting:** Centered minimal editorial layout (`.footer-minimal`, ~205px total desktop height, responsive column stack on mobile `<= 640px` with 44px touch targets) and cache-busted stylesheet links (`css/style.css?v=5`, `css/order.css?v=5`).
+
+### 38.3 Verification Results
+
+- **Python Test Suite** (`python -m unittest discover -s tests -p "test_*.py"`): **130/130 PASSED** (including updated minimal-footer assertions in [`tests/test_orders.py`](file:///c:/Users/Malik%20Asasa/Desktop/Restaurant%20money%20engine/tests/test_orders.py)).
+- **Headless Chrome Viewport Verification (`320, 375, 425, 768, 1024, 1366, 1920px`):** `0px` horizontal overflow across Dashboard (`/`), Guest Menu (`/order.html`), and Live LED (`/led.html`); zero JS runtime exceptions; confirmed address, essential phone, SVG Facebook icon, copyright text, and complete removal of extra clutter.
