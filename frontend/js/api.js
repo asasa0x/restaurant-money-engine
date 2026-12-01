@@ -6,13 +6,14 @@ const getApiBaseUrl = () => {
   if (window.__ENV__?.API_BASE_URL) {
     return window.__ENV__.API_BASE_URL.replace(/\/$/, "");
   }
-  const customOverride = localStorage.getItem("rme_api_base_url");
-  if (customOverride && !customOverride.includes("onrender.com")) {
-    return customOverride.replace(/\/$/, "");
-  }
   const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
   if (isLocal) {
-    return window.location.port === "5000" ? "" : "http://127.0.0.1:5000";
+    const customOverride = localStorage.getItem("rme_api_base_url");
+    if (customOverride && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(customOverride.trim())) {
+      return customOverride.trim().replace(/\/$/, "");
+    }
+    const staticDevPorts = new Set(["3000", "4173", "5173", "5500", "5501", "8080"]);
+    return staticDevPorts.has(window.location.port) ? "http://127.0.0.1:5000" : "";
   }
   return "";
 };
@@ -49,14 +50,24 @@ export const EMPTY_STATE = {
 
 class ApiService {
   constructor() {
-    this.token = localStorage.getItem("rme_auth_token") || "";
-    this.user = this._readJson("rme_auth_user");
-    this.restaurant = this._readJson("rme_auth_restaurant");
+    // Never persist JWT access tokens in localStorage (XSS-readable storage).
+    // Purge any legacy token left from earlier builds; sessions are carried by
+    // the backend HttpOnly SameSite=Lax cookie plus an ephemeral in-memory token.
+    try {
+      localStorage.removeItem("rme_auth_token");
+      localStorage.removeItem("rme_auth_user");
+      localStorage.removeItem("rme_auth_restaurant");
+    } catch {
+      /* ignore storage restrictions */
+    }
+    this.token = "";
+    this.user = this._readSessionJson("rme_session_user");
+    this.restaurant = this._readSessionJson("rme_session_restaurant");
   }
 
-  _readJson(key) {
+  _readSessionJson(key) {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = sessionStorage.getItem(key);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -65,28 +76,29 @@ class ApiService {
 
   setToken(token) {
     this.token = (token || "").trim();
-    if (this.token) {
-      localStorage.setItem("rme_auth_token", this.token);
-    } else {
-      localStorage.removeItem("rme_auth_token");
-    }
   }
 
   setSession({ access_token, user, restaurant }) {
-    this.setToken(access_token || "");
+    if (access_token !== undefined) {
+      this.setToken(access_token || "");
+    }
     this.user = user || null;
     this.restaurant = restaurant || null;
 
-    if (this.user) {
-      localStorage.setItem("rme_auth_user", JSON.stringify(this.user));
-    } else {
-      localStorage.removeItem("rme_auth_user");
-    }
+    try {
+      if (this.user) {
+        sessionStorage.setItem("rme_session_user", JSON.stringify(this.user));
+      } else {
+        sessionStorage.removeItem("rme_session_user");
+      }
 
-    if (this.restaurant) {
-      localStorage.setItem("rme_auth_restaurant", JSON.stringify(this.restaurant));
-    } else {
-      localStorage.removeItem("rme_auth_restaurant");
+      if (this.restaurant) {
+        sessionStorage.setItem("rme_session_restaurant", JSON.stringify(this.restaurant));
+      } else {
+        sessionStorage.removeItem("rme_session_restaurant");
+      }
+    } catch {
+      /* ignore sessionStorage restrictions */
     }
   }
 
@@ -94,8 +106,15 @@ class ApiService {
     this.setToken("");
     this.user = null;
     this.restaurant = null;
-    localStorage.removeItem("rme_auth_user");
-    localStorage.removeItem("rme_auth_restaurant");
+    try {
+      localStorage.removeItem("rme_auth_token");
+      localStorage.removeItem("rme_auth_user");
+      localStorage.removeItem("rme_auth_restaurant");
+      sessionStorage.removeItem("rme_session_user");
+      sessionStorage.removeItem("rme_session_restaurant");
+    } catch {
+      /* ignore storage restrictions */
+    }
   }
 
   getToken() {
@@ -111,7 +130,7 @@ class ApiService {
   }
 
   isAuthenticated() {
-    return Boolean(this.token);
+    return Boolean(this.token || this.user);
   }
 
   getHeaders() {
@@ -128,6 +147,7 @@ class ApiService {
   async request(endpoint, options = {}) {
     const url = `${API_BASE_URL}${endpoint}`;
     const response = await fetch(url, {
+      credentials: API_BASE_URL ? "include" : "same-origin",
       ...options,
       headers: {
         ...this.getHeaders(),
@@ -189,13 +209,17 @@ export function showToast(message, type = "info") {
 
   const toast = document.createElement("div");
   toast.className = `toast toast-${type}`;
+  toast.setAttribute("role", "status");
 
-  const icon = type === "success" ? "✓" : type === "error" ? "✕" : "ℹ";
-  toast.innerHTML = `
-    <span class="toast-icon">${icon}</span>
-    <span class="toast-message">${message}</span>
-  `;
+  const iconEl = document.createElement("span");
+  iconEl.className = "toast-icon";
+  iconEl.textContent = type === "success" ? "✓" : type === "error" ? "✕" : "ℹ";
 
+  const msgEl = document.createElement("span");
+  msgEl.className = "toast-message";
+  msgEl.textContent = String(message ?? "");
+
+  toast.append(iconEl, msgEl);
   container.appendChild(toast);
 
   setTimeout(() => {

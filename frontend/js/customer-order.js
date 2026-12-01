@@ -7,9 +7,10 @@ const params = new URLSearchParams(window.location.search);
 const restaurantId = (params.get("r") || "").trim();
 const tableFromQr = (params.get("t") || "").trim().slice(0, 30);
 
+const staticDevPorts = new Set(["3000", "4173", "5173", "5500", "5501", "8080"]);
 const isLocalDev =
   (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") &&
-  window.location.port !== "5000";
+  staticDevPorts.has(window.location.port);
 const API_BASE = isLocalDev ? "http://127.0.0.1:5000" : "";
 
 const CART_KEY = `rme_cart_${restaurantId}`;
@@ -685,10 +686,44 @@ function bindEvents() {
     $("co-success-modal").close();
   });
   $("co-success-modal").addEventListener("close", () => {
-    /* keep polling in background only while a modal is open */
+    // Pause per-second elapsed clock when modal is hidden, but keep status polling alive
+    // so the persistent #co-active-order-bar continues updating and playing status chimes!
     if (!$("co-success-modal").open) {
-      clearInterval(state.trackTimer);
       clearInterval(state.clockTimer);
+    }
+  });
+
+  $("co-brand-home")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  $("co-footer-top")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  $("co-footer-cart")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    if (cartTotals().count > 0) {
+      openCart();
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  });
+
+  $("co-footer-track")?.addEventListener("click", async (e) => {
+    e.preventDefault();
+    const id = localStorage.getItem(LAST_ORDER_KEY);
+    if (!id) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    try {
+      const res = await call(`/api/v1/public/orders/${encodeURIComponent(id)}`);
+      showSuccess(res.order);
+    } catch {
+      /* ignore */
     }
   });
 

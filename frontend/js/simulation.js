@@ -11,7 +11,8 @@ export const simulation = {
     pricePct: 0.0,
     laborPct: 0.0,
     debounceTimer: null,
-    currentResult: null
+    currentResult: null,
+    lastBaseline: null
   },
 
   init() {
@@ -21,6 +22,7 @@ export const simulation = {
 
   reset() {
     this.state.currentResult = null;
+    this.state.lastBaseline = null;
     this.computeLocalPreview(EMPTY_STATE.financials);
   },
 
@@ -82,7 +84,7 @@ export const simulation = {
   },
 
   computeLocalPreview(explicitBaseline = null) {
-    const base = explicitBaseline || dashboard.state.financials || EMPTY_STATE.financials;
+    const base = explicitBaseline || this.state.lastBaseline || dashboard.state.financials || EMPTY_STATE.financials;
     const baseSales = parseFloat(base.gross_sales || 0);
     const baseCogs = parseFloat(base.cogs || 0);
     const baseLabor = parseFloat(base.labor_cost || 0);
@@ -143,6 +145,7 @@ export const simulation = {
       const res = await api.post("/api/v1/simulation/run", payload);
       if (res && res.simulation) {
         this.state.currentResult = res.simulation;
+        this.state.lastBaseline = res.simulation.baseline || null;
         this.renderMetrics(res.simulation);
       }
     } catch (err) {

@@ -55,14 +55,34 @@ def init_supabase_client() -> Client:
         return create_client(safe_url, _build_bootstrap_jwt())
 
 
-# Singleton export
+# Singleton export (service-role client; never mutate its headers with user sessions)
 supabase: Client = init_supabase_client()
+
+
+def create_auth_client() -> Client:
+    """
+    Create an isolated ephemeral Supabase client for user-facing password sign-in.
+    Prevents sign_in_with_password() from mutating the shared service-role singleton
+    across concurrent requests.
+    """
+    url = Config.SUPABASE_URL or "https://placeholder.supabase.co"
+    safe_url = url if url.startswith("http") else "https://placeholder.supabase.co"
+    key = Config.SUPABASE_ANON_KEY or Config.SUPABASE_SERVICE_ROLE_KEY or ""
+
+    if key.startswith(("sb_secret_", "sb_publishable_")):
+        client = create_client(safe_url, _build_bootstrap_jwt())
+        return _apply_api_key(client, key)
+
+    try:
+        return create_client(url, key)
+    except Exception:
+        return create_client(safe_url, _build_bootstrap_jwt())
 
 
 def restore_service_role_auth(client: Client = None) -> None:
     """
     Restore the configured service-role API key on the singleton client after
-    a user-facing auth call (such as sign_in_with_password) mutates session headers.
+    a user-facing auth call (kept for backwards compatibility).
     """
     target = client or supabase
     key = Config.SUPABASE_SERVICE_ROLE_KEY or Config.SUPABASE_ANON_KEY or ""

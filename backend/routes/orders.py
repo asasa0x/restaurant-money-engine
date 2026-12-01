@@ -13,10 +13,11 @@ import time
 import uuid
 from collections import defaultdict, deque
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, request, current_app
 
-from backend.middleware.auth import require_auth
+from backend.middleware.auth import require_auth, require_roles, MANAGEMENT_ROLES, OPERATIONS_ROLES
 from backend.middleware.errors import database_error_response
+from backend.middleware.rate_limit import get_client_ip
 from backend.middleware.tenant import current_restaurant_id
 from backend.services.supabase_client import supabase
 
@@ -63,8 +64,7 @@ def _rate_limited(client_ip):
 
 
 def _client_ip():
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    return (forwarded.split(",")[0].strip() if forwarded else request.remote_addr) or "unknown"
+    return get_client_ip()
 
 
 def _split_name(raw_name):
@@ -525,6 +525,7 @@ def public_led_board(restaurant_id):
 @orders_bp.route("", methods=["GET"])
 @orders_bp.route("/", methods=["GET"])
 @require_auth
+@require_roles(*OPERATIONS_ROLES)
 def list_orders():
     restaurant_id = current_restaurant_id()
 
@@ -574,8 +575,42 @@ def list_orders():
     }), 200
 
 
+def _sync_completed_order_sales(order_id, restaurant_id):
+    """
+    Record completed order line quantities into item_sales_logs so the
+    Kasavana-Smith Menu Matrix reflects real order demand. Best-effort & non-fatal.
+    """
+    try:
+        items_res = (
+            supabase.table("order_items")
+            .select("menu_item_id, quantity")
+            .eq("order_id", order_id)
+            .eq("restaurant_id", restaurant_id)
+            .execute()
+        )
+        rows = items_res.data if items_res and isinstance(items_res.data, list) else []
+        sales_records = [
+            {
+                "restaurant_id": restaurant_id,
+                "item_id": row["menu_item_id"],
+                "quantity": int(row["quantity"]),
+            }
+            for row in rows
+            if row.get("menu_item_id") and int(row.get("quantity") or 0) > 0
+        ]
+        if sales_records:
+            supabase.table("item_sales_logs").insert(sales_records).execute()
+    except Exception as exc:
+        current_app.logger.warning(
+            "Non-fatal: failed to sync completed order %s to item_sales_logs: %s",
+            order_id,
+            type(exc).__name__,
+        )
+
+
 @orders_bp.route("/<order_id>/status", methods=["PUT"])
 @require_auth
+@require_roles(*OPERATIONS_ROLES)
 def update_order_status(order_id):
     restaurant_id = current_restaurant_id()
     oid = _valid_uuid(order_id)
@@ -588,6 +623,20 @@ def update_order_status(order_id):
         return _error(f"status must be one of: {', '.join(ORDER_STATUSES)}", "BAD_REQUEST", 400)
 
     try:
+        existing_res = (
+            supabase.table("orders")
+            .select("id, status")
+            .eq("id", oid)
+            .eq("restaurant_id", restaurant_id)
+            .limit(1)
+            .execute()
+        )
+        existing_rows = existing_res.data if existing_res and isinstance(existing_res.data, list) else []
+        if not existing_rows:
+            # Same answer for "does not exist" and "belongs to another restaurant".
+            return _error("Order not found", "NOT_FOUND", 404)
+        prev_status = existing_rows[0].get("status")
+
         res = (
             supabase.table("orders")
             .update({"status": status})
@@ -599,8 +648,10 @@ def update_order_status(order_id):
         return database_error_response(exc, "order status update")
 
     if not res or not res.data:
-        # Same answer for "does not exist" and "belongs to another restaurant".
         return _error("Order not found", "NOT_FOUND", 404)
+
+    if status == "completed" and prev_status != "completed":
+        _sync_completed_order_sales(oid, restaurant_id)
 
     order = res.data[0]
     order["code"] = _order_code(order["id"])
@@ -609,6 +660,7 @@ def update_order_status(order_id):
 
 @orders_bp.route("/payment-settings", methods=["GET"])
 @require_auth
+@require_roles(*OPERATIONS_ROLES)
 def get_payment_settings():
     restaurant_id = current_restaurant_id()
     try:
@@ -625,6 +677,7 @@ def get_payment_settings():
 
 @orders_bp.route("/payment-settings", methods=["PUT"])
 @require_auth
+@require_roles(*MANAGEMENT_ROLES)
 def update_payment_settings():
     restaurant_id = current_restaurant_id()
     payload = request.get_json(silent=True)

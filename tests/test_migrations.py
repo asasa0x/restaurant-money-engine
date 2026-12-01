@@ -163,6 +163,15 @@ class TestDatabaseMigrations(unittest.TestCase):
         self.assertIn("sync_menu_item_prices()", self.full_schema)
         self.assertIn("update_recipe_timestamp()", self.full_schema)
         self.assertIn("current_restaurant_id()", self.full_schema)
+        self.assertIn("payment_details JSONB", self.full_schema)
+        self.assertIn("current_user_role()", self.full_schema)
+
+    def test_migration_006_hardens_profiles_rls(self):
+        mig_006 = (MIGRATIONS_DIR / "006_harden_profiles_rls.sql").read_text(encoding="utf-8")
+        self.assertIn("current_user_role()", mig_006)
+        self.assertIn("DROP POLICY IF EXISTS tenant_insert_profiles ON public.profiles", mig_006)
+        self.assertIn("restaurant_id IS NOT DISTINCT FROM public.current_restaurant_id()", mig_006)
+        self.assertIn("role IS NOT DISTINCT FROM public.current_user_role()", mig_006)
 
     def test_seed_demo_data_uses_valid_uuids(self):
         """Verify that seed_demo_data.py uses strictly valid UUIDs matching PostgreSQL schema."""

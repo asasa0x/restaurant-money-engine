@@ -1,15 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pizza Club Sargodha | Taste Never Before... · Financial Cockpit</title>
-  <meta name="description" content="Pizza Club Sargodha - Multi-Restaurant Financial SaaS, Real-Time Prime Cost Tracking, Kasavana-Smith Matrix, Live Kitchen LED Display &amp; QR Table Ordering.">
+  <meta name="description"
+    content="Pizza Club Sargodha - Multi-Restaurant Financial SaaS, Real-Time Prime Cost Tracking, Kasavana-Smith Matrix, Live Kitchen LED Display &amp; QR Table Ordering.">
 
   <!-- OpenGraph / Social / Search Meta Tags -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Pizza Club Sargodha | Taste Never Before...">
-  <meta property="og:description" content="Multi-Restaurant Financial SaaS, Live Kitchen Display &amp; Online Table Ordering.">
+  <meta property="og:description"
+    content="Multi-Restaurant Financial SaaS, Live Kitchen Display &amp; Online Table Ordering.">
   <meta property="og:image" content="https://restaurant-money-engine.vercel.app/assets/logo.png?v=3">
   <meta property="og:url" content="https://restaurant-money-engine.vercel.app">
 
@@ -20,52 +23,135 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=3">
 
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/order.css">
+  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/order.css?v=4">
 </head>
+
 <body>
 
   <!-- App Header -->
   <header class="app-header">
-    <div class="brand-section">
-      <img src="assets/logo.png?v=3" alt="Pizza Club Logo" class="navbar-logo" title="Pizza Club - Taste Never Before...">
-      <div>
+    <a href="#tab-overview" id="btn-brand-home" class="brand-section" title="Return to Financial Health overview">
+      <img src="assets/logo.png?v=3" alt="Pizza Club Logo" class="navbar-logo" width="48" height="48">
+      <div class="brand-text-wrap">
         <h1 class="brand-title">Pizza Club</h1>
         <p class="brand-subtitle">Taste Never Before...</p>
       </div>
-    </div>
+    </a>
 
     <div class="header-controls">
-      <!-- Active Tenant Restaurant Selector / Badge -->
-      <button type="button" id="btn-open-branch-modal" class="restaurant-select-btn" title="Click to view restaurant details">
-        <span id="active-restaurant-label">Pizza Club Sargodha (PKR)</span>
-      </button>
+      <!-- Active Tenant Workspace Badge (read-only indicator) -->
+      <div class="workspace-badge" title="Active restaurant workspace">
+        <span aria-hidden="true">📍</span>
+        <span id="active-restaurant-label">Sign in required</span>
+      </div>
 
-      <button type="button" class="btn btn-primary btn-xs" id="btn-open-auth-modal">Account</button>
+      <!-- Quick Live Screen Links (dynamically scoped to active tenant) -->
+      <a id="nav-guest-menu-link" href="#" target="_blank" rel="noopener noreferrer" class="header-quick-link"
+        data-tenant-ready="0" title="Open customer QR menu">
+        📱 Guest Menu
+      </a>
+      <a id="nav-led-link" href="#" target="_blank" rel="noopener noreferrer" class="header-quick-link"
+        data-tenant-ready="0" title="Open live Kitchen / Hall LED display">
+        📺 Live LED
+      </a>
+
+      <!-- Account / Sign In Trigger -->
+      <button type="button" class="btn btn-primary btn-sm" id="btn-open-auth-modal">Sign In</button>
 
       <!-- Backend Live Health Indicator -->
-      <button type="button" class="status-badge" id="btn-refresh-health" title="Click to test API connection">
+      <button type="button" class="status-badge" id="btn-refresh-health" title="Click to verify backend API connection">
         <span class="indicator-dot" id="header-health-dot"></span>
-        <span id="header-health-text">API Online</span>
+        <span id="header-health-text">Checking API…</span>
+      </button>
+
+      <!-- Mobile Navigation Menu Trigger (< 768px) -->
+      <button type="button" class="mobile-menu-btn" id="btn-mobile-menu" aria-label="Open navigation menu"
+        aria-expanded="false" aria-controls="mobile-nav-drawer">
+        <span aria-hidden="true">☰</span>
       </button>
     </div>
   </header>
 
-  <!-- Main Container -->
-  <main class="container">
+  <!-- Mobile Navigation Drawer (Native modal <dialog> for < 768px) -->
+  <dialog id="mobile-nav-drawer" class="mobile-drawer" aria-label="Primary navigation">
+    <div class="mobile-drawer-sheet">
+      <div class="mobile-drawer-header">
+        <div class="mobile-drawer-brand">
+          <img src="assets/logo.png?v=3" alt="Pizza Club Logo" class="navbar-logo" width="40" height="40">
+          <div>
+            <strong>Pizza Club</strong>
+            <span id="drawer-restaurant-label" class="drawer-workspace-sub">Sign in required</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-mobile-drawer"
+          aria-label="Close navigation menu" autofocus>✕</button>
+      </div>
 
-    <!-- Navigation Tabs -->
+      <nav class="mobile-drawer-nav" aria-label="Mobile dashboard sections">
+        <button type="button" class="drawer-nav-btn active" data-tab="tab-overview" aria-current="page">📊 Financial
+          Health</button>
+        <button type="button" class="drawer-nav-btn" data-tab="tab-matrix">⭐ Menu Matrix</button>
+        <button type="button" class="drawer-nav-btn" data-tab="tab-recipes">🍽️ Menu &amp; Recipes</button>
+        <button type="button" class="drawer-nav-btn" data-tab="tab-simulation">🔮 Profit Simulator</button>
+        <button type="button" class="drawer-nav-btn" data-tab="tab-orders">
+          <span>🧾 Orders &amp; QR</span>
+          <span id="drawer-orders-badge" class="nav-pending-badge" hidden>0</span>
+        </button>
+      </nav>
+
+      <div class="mobile-drawer-divider"></div>
+
+      <div class="mobile-drawer-links">
+        <a id="drawer-guest-menu-link" href="#" target="_blank" rel="noopener noreferrer" class="drawer-action-link"
+          data-tenant-ready="0">📱 Open Guest QR Menu ↗</a>
+        <a id="drawer-led-link" href="#" target="_blank" rel="noopener noreferrer" class="drawer-action-link"
+          data-tenant-ready="0">📺 Open Live LED Screen ↗</a>
+        <button type="button" class="drawer-action-link" id="drawer-refresh-health">
+          <span class="indicator-dot" id="drawer-health-dot"></span>
+          <span id="drawer-health-text">Checking API…</span>
+        </button>
+      </div>
+
+      <div class="mobile-drawer-footer">
+        <button type="button" class="btn btn-primary" id="drawer-account-btn" style="width: 100%;">👤 Account / Sign
+          In</button>
+        <button type="button" class="btn btn-danger" id="drawer-signout-btn" style="width: 100%;" hidden>Sign
+          Out</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Main Container (locked until an authenticated session is verified) -->
+  <main class="container workspace-locked" id="workspace-main">
+
+    <!-- Unauthenticated Workspace Lock Screen -->
+    <section id="auth-lock-screen" class="auth-lock-card" aria-label="Authentication required">
+      <div class="auth-lock-icon" aria-hidden="true">🔐</div>
+      <h2>Restaurant Workspace Protected</h2>
+      <p>
+        Sign in with your authorized restaurant account to access Financial Health KPIs, Menu Engineering,
+        Recipes, Profit Simulations, and Live Orders.
+      </p>
+      <button type="button" class="btn btn-primary" id="btn-lock-open-auth">Sign In to Workspace</button>
+    </section>
+
+    <!-- Primary Navigation Tabs (Tablet & Desktop >= 768px) -->
     <nav class="nav-tabs" aria-label="Dashboard Views">
-      <button class="nav-tab-btn active" data-tab="tab-overview">📊 Financial Health</button>
-      <button class="nav-tab-btn" data-tab="tab-matrix">⭐ Menu Matrix (Kasavana-Smith)</button>
-      <button class="nav-tab-btn" data-tab="tab-recipes">🍽️ Recipe & Plate Costing</button>
-      <button class="nav-tab-btn" data-tab="tab-simulation">🔮 Profit Simulation Engine</button>
-      <button class="nav-tab-btn" data-tab="tab-orders">🧾 Orders &amp; QR Menu</button>
+      <button type="button" class="nav-tab-btn active" data-tab="tab-overview" aria-current="page">📊 Financial
+        Health</button>
+      <button type="button" class="nav-tab-btn" data-tab="tab-matrix">⭐ Menu Matrix</button>
+      <button type="button" class="nav-tab-btn" data-tab="tab-recipes">🍽️ Menu &amp; Recipes</button>
+      <button type="button" class="nav-tab-btn" data-tab="tab-simulation">🔮 Profit Simulator</button>
+      <button type="button" class="nav-tab-btn" data-tab="tab-orders">
+        <span>🧾 Orders &amp; QR</span>
+        <span id="nav-orders-badge" class="nav-pending-badge" hidden>0</span>
+      </button>
     </nav>
 
     <!-- TAB 1: Financial Health & Prime Cost KPIs -->
     <section id="tab-overview" class="tab-panel active">
-      
+
       <!-- Top Metric Cards -->
       <div class="kpi-grid">
         <div class="kpi-card kpi-sales">
@@ -120,7 +206,7 @@
 
         <!-- Gauge Progress Bar -->
         <div class="gauge-track-wrapper">
-          <div class="gauge-fill gauge-healthy" id="prime-gauge-fill" style="width: 59%;"></div>
+          <div class="gauge-fill gauge-healthy" id="prime-gauge-fill" style="width: 0%;"></div>
           <div class="gauge-benchmark-marker" title="60% Target Benchmark"></div>
         </div>
         <div class="gauge-labels">
@@ -138,8 +224,11 @@
             <p class="panel-subtitle">7-day sales trajectory and daily revenue volume</p>
           </div>
           <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-            <div id="chart-7d-avg" class="pct-pill" style="background: var(--bg-canvas); color: var(--text-main); font-size: 0.825rem; font-weight: 700; border: 1px solid var(--border-color); display: none;"></div>
-            <div id="chart-total-7d" class="pct-pill pct-low" style="font-size: 0.85rem; font-weight: 700; display: none;"></div>
+            <div id="chart-7d-avg" class="pct-pill"
+              style="background: var(--bg-canvas); color: var(--text-main); font-size: 0.825rem; font-weight: 700; border: 1px solid var(--border-color); display: none;">
+            </div>
+            <div id="chart-total-7d" class="pct-pill pct-low"
+              style="font-size: 0.85rem; font-weight: 700; display: none;"></div>
           </div>
         </div>
         <div class="sales-chart-wrapper" id="sales-chart-container">
@@ -163,17 +252,20 @@
             </div>
             <div class="form-group">
               <label class="form-label" for="entry-sales">Gross Sales ($)</label>
-              <input type="number" step="0.01" min="1" class="form-input" id="entry-sales" placeholder="e.g. 8450.00" required>
+              <input type="number" step="0.01" min="1" class="form-input" id="entry-sales" placeholder="e.g. 8450.00"
+                required>
             </div>
           </div>
           <div>
             <div class="form-group">
               <label class="form-label" for="entry-cogs">Food & Beverage Cost (COGS) ($)</label>
-              <input type="number" step="0.01" min="0" class="form-input" id="entry-cogs" placeholder="e.g. 2450.00" required>
+              <input type="number" step="0.01" min="0" class="form-input" id="entry-cogs" placeholder="e.g. 2450.00"
+                required>
             </div>
             <div class="form-group">
               <label class="form-label" for="entry-labor">Total Labor Cost ($)</label>
-              <input type="number" step="0.01" min="0" class="form-input" id="entry-labor" placeholder="e.g. 2500.00" required>
+              <input type="number" step="0.01" min="0" class="form-input" id="entry-labor" placeholder="e.g. 2500.00"
+                required>
             </div>
             <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
               💾 Save Daily Financials to Supabase
@@ -204,7 +296,8 @@
               <span class="fh-metric-name">🎯 Prime Cost Ceiling</span>
               <span class="fh-metric-target">&le; 60.0%</span>
             </div>
-            <p class="fh-metric-desc">COGS + Labor combined. Every percentage point kept below 60% flows directly into restaurant net profit.</p>
+            <p class="fh-metric-desc">COGS + Labor combined. Every percentage point kept below 60% flows directly into
+              restaurant net profit.</p>
             <div class="fh-metric-status">
               <span class="fh-status-tag healthy">Healthy Target</span>
             </div>
@@ -215,7 +308,8 @@
               <span class="fh-metric-name">🥩 Target Food Cost (COGS)</span>
               <span class="fh-metric-target">28% – 32%</span>
             </div>
-            <p class="fh-metric-desc">Cheese, meats, dough, sauces &amp; takeaway boxes. Monitored dish-by-dish via the Recipe Costing Engine.</p>
+            <p class="fh-metric-desc">Cheese, meats, dough, sauces &amp; takeaway boxes. Monitored dish-by-dish via the
+              Recipe Costing Engine.</p>
             <div class="fh-metric-status">
               <span class="fh-status-tag healthy">Target Range</span>
             </div>
@@ -226,7 +320,8 @@
               <span class="fh-metric-name">👨‍🍳 Target Labor Ratio</span>
               <span class="fh-metric-target">25% – 28%</span>
             </div>
-            <p class="fh-metric-desc">Chefs, order counter staff, and delivery riders. Optimized scheduling during lunch &amp; dinner peak shifts.</p>
+            <p class="fh-metric-desc">Chefs, order counter staff, and delivery riders. Optimized scheduling during lunch
+              &amp; dinner peak shifts.</p>
             <div class="fh-metric-status">
               <span class="fh-status-tag neutral">Shift Efficiency</span>
             </div>
@@ -237,7 +332,8 @@
               <span class="fh-metric-name">💰 Net Profit Margin</span>
               <span class="fh-metric-target">15% – 22%</span>
             </div>
-            <p class="fh-metric-desc">After 60% prime cost and ~20% fixed overheads (rent, utilities), returns healthy net cash to owners.</p>
+            <p class="fh-metric-desc">After 60% prime cost and ~20% fixed overheads (rent, utilities), returns healthy
+              net cash to owners.</p>
             <div class="fh-metric-status">
               <span class="fh-status-tag healthy">High Profit Potential</span>
             </div>
@@ -249,13 +345,14 @@
 
     <!-- TAB 2: Kasavana-Smith 2x2 Menu Engineering Matrix -->
     <section id="tab-matrix" class="tab-panel">
-      
+
       <!-- Benchmark Chips & Filter Bar -->
       <div class="panel">
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Kasavana-Smith Menu Engineering Matrix</h2>
-            <p class="panel-subtitle">Quadrants categorized by Average Contribution Margin (ACM) and 70% Popularity Threshold</p>
+            <p class="panel-subtitle">Quadrants categorized by Average Contribution Margin (ACM) and 70% Popularity
+              Threshold</p>
           </div>
           <div style="display: flex; gap: 0.75rem; align-items: center;">
             <select id="matrix-category-filter" class="form-select" style="width: auto;">
@@ -292,22 +389,27 @@
 
         <!-- Quadrant Filter Switcher Tabs -->
         <div class="matrix-quadrant-tabs">
-          <button type="button" class="matrix-qtab active" data-quadrant="ALL">🌟 All Dishes (<span id="qtab-count-all">0</span>)</button>
-          <button type="button" class="matrix-qtab" data-quadrant="stars">👑 All-Stars (<span id="qtab-count-stars">0</span>)</button>
-          <button type="button" class="matrix-qtab" data-quadrant="plowhorses">🔥 Crowd Favorites (<span id="qtab-count-plowhorses">0</span>)</button>
-          <button type="button" class="matrix-qtab" data-quadrant="dogs">🔄 Needs Review (<span id="qtab-count-dogs">0</span>)</button>
+          <button type="button" class="matrix-qtab active" data-quadrant="ALL">🌟 All Dishes (<span
+              id="qtab-count-all">0</span>)</button>
+          <button type="button" class="matrix-qtab" data-quadrant="stars">👑 All-Stars (<span
+              id="qtab-count-stars">0</span>)</button>
+          <button type="button" class="matrix-qtab" data-quadrant="plowhorses">🔥 Crowd Favorites (<span
+              id="qtab-count-plowhorses">0</span>)</button>
+          <button type="button" class="matrix-qtab" data-quadrant="dogs">🔄 Needs Review (<span
+              id="qtab-count-dogs">0</span>)</button>
         </div>
 
         <!-- Quadrants Flow (Stacked Full-Width with multi-column card grids, NO empty gaps) -->
         <div class="matrix-quadrants-flow" id="matrix-quadrants-flow">
-          
+
           <!-- STARS -->
           <div class="quadrant-box stars" data-quadrant-box="stars">
             <div class="quadrant-header-row">
               <span class="quadrant-title">👑 All-Stars</span>
               <span class="pct-pill pct-low" id="quadrant-stars-count">0 Items</span>
             </div>
-            <p class="quadrant-subtext"><strong>High Profit, High Popularity:</strong> Restaurant champions &amp; top sellers. Protect recipe consistency &amp; keep prime eye-level menu placement.</p>
+            <p class="quadrant-subtext"><strong>High Profit, High Popularity:</strong> Restaurant champions &amp; top
+              sellers. Protect recipe consistency &amp; keep prime eye-level menu placement.</p>
             <div id="quadrant-stars-list" class="quadrant-cards-grid"></div>
           </div>
 
@@ -317,7 +419,8 @@
               <span class="quadrant-title">🔥 Crowd Favorites</span>
               <span class="pct-pill pct-medium" id="quadrant-plowhorses-count">0 Items</span>
             </div>
-            <p class="quadrant-subtext"><strong>High Demand, Slim Margin:</strong> High volume customer favorites. Test modest +3% to +5% price adjustment or optimize portion cost.</p>
+            <p class="quadrant-subtext"><strong>High Demand, Slim Margin:</strong> High volume customer favorites. Test
+              modest +3% to +5% price adjustment or optimize portion cost.</p>
             <div id="quadrant-plowhorses-list" class="quadrant-cards-grid"></div>
           </div>
 
@@ -327,7 +430,8 @@
               <span class="quadrant-title">🔄 Needs Review</span>
               <span class="pct-pill pct-high" id="quadrant-dogs-count">0 Items</span>
             </div>
-            <p class="quadrant-subtext"><strong>Low Margin, Low Volume:</strong> Underperforming items. Re-engineer ingredients to reduce cost, promote, or refresh on next menu cycle.</p>
+            <p class="quadrant-subtext"><strong>Low Margin, Low Volume:</strong> Underperforming items. Re-engineer
+              ingredients to reduce cost, promote, or refresh on next menu cycle.</p>
             <div id="quadrant-dogs-list" class="quadrant-cards-grid"></div>
           </div>
 
@@ -342,15 +446,18 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">Menu Catalog & Recipe Plate Costing</h2>
-            <p class="panel-subtitle">Maintain Bill of Materials (BOM) per portion, scan menu screenshots, and auto-calculate food cost %</p>
+            <p class="panel-subtitle">Maintain Bill of Materials (BOM) per portion, scan menu screenshots, and
+              auto-calculate food cost %</p>
           </div>
-          <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-            <select id="menu-category-filter" class="form-select" style="width: auto;">
+          <div class="panel-actions-cluster">
+            <select id="menu-category-filter" class="form-select panel-filter-select"
+              aria-label="Filter menu by category">
               <option value="ALL">All Categories</option>
             </select>
-            <input type="text" id="menu-search-input" class="form-input" placeholder="🔍 Search menu dishes..." style="width: 220px;">
-            <button class="btn btn-secondary btn-sm" id="btn-open-scan-menu-modal">📷 Scan Menu Screenshot</button>
-            <button class="btn btn-primary btn-sm" id="btn-open-add-menu-modal">+ New Menu Item</button>
+            <input type="search" id="menu-search-input" class="form-input menu-search-input"
+              placeholder="🔍 Search menu dishes..." aria-label="Search menu dishes">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-open-scan-menu-modal">📷 Scan Menu</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-open-add-menu-modal">+ New Item</button>
           </div>
         </div>
 
@@ -358,8 +465,9 @@
           Total Active Dishes: <strong id="menu-total-count" class="text-main">0 Items</strong>
         </div>
 
-        <div class="table-wrapper">
-          <table class="data-table">
+        <div class="table-wrapper menu-table-wrapper" tabindex="0" role="region"
+          aria-label="Menu catalog and plate costing">
+          <table class="data-table menu-data-table">
             <thead>
               <tr>
                 <th>Dish Name</th>
@@ -385,7 +493,8 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title">What-If Restaurant Profit Engine</h2>
-            <p class="panel-subtitle">Simulate real-time bottom-line cash impact of menu price adjustments, ingredient inflation, or wage increases</p>
+            <p class="panel-subtitle">Simulate real-time bottom-line cash impact of menu price adjustments, ingredient
+              inflation, or wage increases</p>
           </div>
           <button class="btn btn-secondary btn-sm" id="btn-reset-simulation">↺ Reset Sliders</button>
         </div>
@@ -424,7 +533,8 @@
           <!-- Forecast Results Card -->
           <div>
             <div class="sim-hero-box">
-              <span style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">
+              <span
+                style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">
                 Projected Monthly Prime Margin Delta
               </span>
               <div id="sim-hero-delta" class="hero-delta-val text-emerald">+$0.00</div>
@@ -487,10 +597,12 @@
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label" for="qr-table-number">Table Number (optional — leave empty for a general QR)</label>
+            <label class="form-label" for="qr-table-number">Table Number (optional — leave empty for a general
+              QR)</label>
             <input type="text" class="form-input" id="qr-table-number" maxlength="30" placeholder="e.g. 5">
           </div>
-          <button type="button" class="btn btn-primary" id="btn-generate-qr" style="width: 100%;">Generate QR Code</button>
+          <button type="button" class="btn btn-primary" id="btn-generate-qr" style="width: 100%;">Generate QR
+            Code</button>
 
           <div id="qr-result" class="qr-result" hidden>
             <canvas id="qr-canvas" width="260" height="260"></canvas>
@@ -506,7 +618,8 @@
           <hr class="qr-divider">
           <div class="qr-bulk-box">
             <h3 class="qr-bulk-title">Generate All Tables Once (Bulk Print Sheet)</h3>
-            <p class="panel-subtitle" style="margin-bottom: 0.65rem;">Print unique QR codes for Table 1 to 50 in one click</p>
+            <p class="panel-subtitle" style="margin-bottom: 0.65rem;">Print unique QR codes for Table 1 to 50 in one
+              click</p>
             <div class="qr-bulk-inputs">
               <div>
                 <label class="form-label" for="qr-bulk-from">From Table</label>
@@ -517,25 +630,30 @@
                 <input type="number" class="form-input" id="qr-bulk-to" min="1" max="500" value="50">
               </div>
             </div>
-            <button type="button" class="btn btn-secondary" id="btn-print-bulk-qr" style="width: 100%; margin-top: 0.65rem;">🖨️ Generate &amp; Print All Table QRs</button>
+            <button type="button" class="btn btn-secondary" id="btn-print-bulk-qr"
+              style="width: 100%; margin-top: 0.65rem;">🖨️ Generate &amp; Print All Table QRs</button>
           </div>
 
           <hr class="qr-divider">
           <div class="qr-bulk-box">
             <h3 class="qr-bulk-title">Bank &amp; Wallet Payment Details</h3>
-            <p class="panel-subtitle" style="margin-bottom: 0.65rem;">Shown to customers when they choose Bank Transfer or JazzCash / Easypaisa</p>
+            <p class="panel-subtitle" style="margin-bottom: 0.65rem;">Shown to customers when they choose Bank Transfer
+              or JazzCash / Easypaisa</p>
             <form id="payment-settings-form">
               <div class="form-group">
                 <label class="form-label" for="ps-bank-name">Bank Name</label>
-                <input type="text" class="form-input" id="ps-bank-name" maxlength="100" placeholder="e.g. Meezan Bank / HBL">
+                <input type="text" class="form-input" id="ps-bank-name" maxlength="100"
+                  placeholder="e.g. Meezan Bank / HBL">
               </div>
               <div class="form-group">
                 <label class="form-label" for="ps-account-title">Account Title</label>
-                <input type="text" class="form-input" id="ps-account-title" maxlength="120" placeholder="e.g. Pizza Club Sargodha">
+                <input type="text" class="form-input" id="ps-account-title" maxlength="120"
+                  placeholder="e.g. Pizza Club Sargodha">
               </div>
               <div class="form-group">
                 <label class="form-label" for="ps-account-number">Account Number</label>
-                <input type="text" class="form-input" id="ps-account-number" maxlength="60" placeholder="e.g. 01234567890123">
+                <input type="text" class="form-input" id="ps-account-number" maxlength="60"
+                  placeholder="e.g. 01234567890123">
               </div>
               <div class="form-group">
                 <label class="form-label" for="ps-iban">IBAN (optional)</label>
@@ -544,7 +662,8 @@
               <div class="qr-bulk-inputs">
                 <div>
                   <label class="form-label" for="ps-wallet-provider">Wallet</label>
-                  <input type="text" class="form-input" id="ps-wallet-provider" maxlength="60" placeholder="Easypaisa / JazzCash">
+                  <input type="text" class="form-input" id="ps-wallet-provider" maxlength="60"
+                    placeholder="Easypaisa / JazzCash">
                 </div>
                 <div>
                   <label class="form-label" for="ps-wallet-number">Wallet Number</label>
@@ -553,13 +672,16 @@
               </div>
               <div class="form-group" style="margin-top: 0.5rem;">
                 <label class="form-label" for="ps-wallet-title">Wallet Account Title</label>
-                <input type="text" class="form-input" id="ps-wallet-title" maxlength="120" placeholder="Name on Easypaisa / JazzCash">
+                <input type="text" class="form-input" id="ps-wallet-title" maxlength="120"
+                  placeholder="Name on Easypaisa / JazzCash">
               </div>
               <div class="form-group">
                 <label class="form-label" for="ps-instructions">Extra Note (optional)</label>
-                <input type="text" class="form-input" id="ps-instructions" maxlength="240" placeholder="e.g. Enter Transaction ID after transfer">
+                <input type="text" class="form-input" id="ps-instructions" maxlength="240"
+                  placeholder="e.g. Enter Transaction ID after transfer">
               </div>
-              <button type="submit" class="btn btn-primary btn-sm" id="btn-save-payment-settings" style="width: 100%;">💾 Save Payment Details</button>
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-save-payment-settings"
+                style="width: 100%;">💾 Save Payment Details</button>
             </form>
           </div>
         </div>
@@ -567,12 +689,15 @@
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h2 class="panel-title">Live Orders <span id="orders-pending-count" class="pct-pill pct-medium">0 pending</span></h2>
+              <h2 class="panel-title">Live Orders <span id="orders-pending-count" class="pct-pill pct-medium">0
+                  pending</span></h2>
               <p class="panel-subtitle">New orders appear automatically</p>
             </div>
             <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-open-kitchen-board">👨‍🍳 Open Kitchen Screen</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-open-led-board">📺 Open Live LED Screen</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-open-kitchen-board">👨‍🍳 Open Kitchen
+                Screen</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-open-led-board">📺 Open Live LED
+                Screen</button>
               <select id="orders-status-filter" class="form-select" style="width: auto;" aria-label="Filter orders">
                 <option value="ALL">All</option>
                 <option value="pending">Pending</option>
@@ -596,7 +721,8 @@
   <!-- MODAL: Add Menu Item -->
   <dialog id="add-menu-modal" class="app-modal">
     <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Add New Menu Item</h3>
-    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">Create a dish under active restaurant tenant.</p>
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">Create a dish under active
+      restaurant tenant.</p>
     <form id="add-menu-form">
       <div class="form-group">
         <label class="form-label" for="new-item-name">Dish Name</label>
@@ -604,7 +730,8 @@
       </div>
       <div class="form-group">
         <label class="form-label" for="new-item-category">Category</label>
-        <input type="text" class="form-input" id="new-item-category" list="menu-category-datalist" required value="Mains" placeholder="e.g. Pizza, Deals, Burger, Mains">
+        <input type="text" class="form-input" id="new-item-category" list="menu-category-datalist" required
+          value="Mains" placeholder="e.g. Pizza, Deals, Burger, Mains">
         <datalist id="menu-category-datalist">
           <option value="Deals"></option>
           <option value="Pizza"></option>
@@ -632,7 +759,8 @@
       </div>
       <div class="form-group">
         <label class="form-label" for="new-item-description">Description / Ingredients (Optional)</label>
-        <input type="text" class="form-input" id="new-item-description" placeholder="e.g. Chicken, Bell Pepper, Olives, Cheese">
+        <input type="text" class="form-input" id="new-item-description"
+          placeholder="e.g. Chicken, Bell Pepper, Olives, Cheese">
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" id="btn-close-add-modal">Cancel</button>
@@ -644,7 +772,8 @@
   <!-- MODAL: Edit Menu Item -->
   <dialog id="edit-menu-modal" class="app-modal">
     <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Edit Menu Item</h3>
-    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">Update dish details, category, pricing, or description.</p>
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">Update dish details, category,
+      pricing, or description.</p>
     <form id="edit-menu-form">
       <input type="hidden" id="edit-item-id">
       <div class="form-group">
@@ -665,7 +794,8 @@
       </div>
       <div class="form-group">
         <label class="form-label" for="edit-item-description">Description / Ingredients</label>
-        <input type="text" class="form-input" id="edit-item-description" placeholder="Ingredients, combo items, or size details">
+        <input type="text" class="form-input" id="edit-item-description"
+          placeholder="Ingredients, combo items, or size details">
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" id="btn-close-edit-modal">Cancel</button>
@@ -678,32 +808,38 @@
   <dialog id="scan-menu-modal" class="app-modal recipe-modal" style="max-width: 960px; width: 95%;">
     <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.35rem;">📷 Scan Menu Screenshot & Review</h3>
     <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-      Upload a menu image or paste OCR menu text to extract dishes, review & edit items, and save the complete menu to Supabase.
+      Upload a menu image or paste OCR menu text to extract dishes, review & edit items, and save the complete menu to
+      Supabase.
     </p>
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem;">
+    <div class="scan-upload-grid">
       <div class="form-group" style="margin-bottom: 0;">
         <label class="form-label" for="scan-menu-file">1. Upload Menu Screenshot (JPG / PNG / WebP)</label>
         <input type="file" id="scan-menu-file" class="form-input" accept="image/*">
         <div id="scan-image-preview-wrap" style="display: none; margin-top: 0.5rem;">
-          <img id="scan-image-preview" alt="Menu Preview" style="max-height: 140px; border-radius: 6px; border: 1px solid var(--border);">
+          <img id="scan-image-preview" alt="Menu Preview"
+            style="max-height: 140px; border-radius: 6px; border: 1px solid var(--border);">
         </div>
       </div>
       <div class="form-group" style="margin-bottom: 0;">
         <label class="form-label" for="scan-ocr-text">Menu Text / OCR Input (Optional or Auto-Extracted)</label>
-        <textarea id="scan-ocr-text" class="form-input" rows="4" placeholder="Upload a screenshot above or paste menu text here (e.g. Deal-1 2550RS, Zinger Burger Crispy 320)..."></textarea>
+        <textarea id="scan-ocr-text" class="form-input" rows="4"
+          placeholder="Upload a screenshot above or paste menu text here (e.g. Deal-1 2550RS, Zinger Burger Crispy 320)..."></textarea>
       </div>
     </div>
 
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 0.75rem; flex-wrap: wrap;">
+    <div
+      style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 0.75rem; flex-wrap: wrap;">
       <button type="button" class="btn btn-primary btn-sm" id="btn-run-menu-scan">🔍 Extract Menu Items</button>
-      <span id="scan-status-text" style="font-size: 0.825rem; color: var(--text-muted);">Ready to scan menu screenshot.</span>
+      <span id="scan-status-text" style="font-size: 0.825rem; color: var(--text-muted);">Ready to scan menu
+        screenshot.</span>
     </div>
 
     <!-- Editable Review Table -->
     <div id="scan-review-section" style="display: none;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-        <strong style="font-size: 0.9rem;">2. Editable Review Screen (<span id="scan-review-count">0</span> items extracted)</strong>
+        <strong style="font-size: 0.9rem;">2. Editable Review Screen (<span id="scan-review-count">0</span> items
+          extracted)</strong>
         <button type="button" class="btn btn-secondary btn-xs" id="btn-add-scan-row">+ Add Dish Row</button>
       </div>
 
@@ -729,14 +865,16 @@
 
     <div class="modal-footer">
       <button type="button" class="btn btn-secondary" id="btn-close-scan-modal">Close</button>
-      <button type="button" class="btn btn-primary" id="btn-save-scanned-menu" disabled>💾 Save Verified Menu to Database</button>
+      <button type="button" class="btn btn-primary" id="btn-save-scanned-menu" disabled>💾 Save Verified Menu to
+        Database</button>
     </div>
   </dialog>
 
   <!-- MODAL: Recipe Costing & Bill of Materials Drawer -->
   <dialog id="recipe-modal" class="app-modal recipe-modal">
     <h3 id="recipe-modal-title" style="font-size: 1.25rem; font-weight: 700;">Recipe Breakdown</h3>
-    <p id="recipe-modal-sub" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Portion ingredients and unit costs</p>
+    <p id="recipe-modal-sub" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Portion
+      ingredients and unit costs</p>
 
     <div class="recipe-rows-wrapper" id="recipe-ingredients-rows">
       <!-- Dynamically generated rows -->
@@ -746,7 +884,8 @@
 
     <div class="recipe-summary-bar">
       <div>
-        <span style="font-size: 0.775rem; text-transform: uppercase; color: var(--text-muted); display: block;">Total Calculated Plate Cost</span>
+        <span style="font-size: 0.775rem; text-transform: uppercase; color: var(--text-muted); display: block;">Total
+          Calculated Plate Cost</span>
         <strong id="recipe-total-calculated" style="font-size: 1.5rem; color: var(--emerald);">$0.00</strong>
       </div>
       <div id="recipe-margin-preview" style="font-size: 0.875rem; color: var(--text-muted);">
@@ -760,33 +899,52 @@
     </div>
   </dialog>
 
-  <!-- MODAL: Supabase Auth (Login / Signup / Session Management) -->
-  <dialog id="auth-modal" class="app-modal">
-    <h3 id="auth-modal-heading" style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.35rem;">Restaurant Account Sign In</h3>
-    <p id="auth-modal-subtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
-      Sign in with your Supabase account or create a new restaurant workspace.
+  <!-- MODAL: Supabase Auth (Manual Login / Signup / Session Management) -->
+  <dialog id="auth-modal" class="app-modal" aria-labelledby="auth-modal-heading">
+    <h3 id="auth-modal-heading" style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.35rem;">Restaurant Account
+      Sign In</h3>
+    <p id="auth-modal-subtitle" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.85rem;">
+      Sign in with your Supabase restaurant credentials or create a new restaurant workspace.
     </p>
+    <div id="auth-session-banner" class="auth-session-banner" hidden></div>
 
     <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
       <button type="button" class="btn btn-primary btn-xs" id="btn-mode-login" style="flex: 1;">Sign In</button>
-      <button type="button" class="btn btn-secondary btn-xs" id="btn-mode-signup" style="flex: 1;">Create Restaurant Account</button>
+      <button type="button" class="btn btn-secondary btn-xs" id="btn-mode-signup" style="flex: 1;">Create Restaurant
+        Account</button>
     </div>
 
     <form id="auth-form">
       <div class="form-group" id="auth-restaurant-group" style="display: none;">
         <label class="form-label" for="auth-restaurant-name">Restaurant Name</label>
-        <input type="text" id="auth-restaurant-name" class="form-input" placeholder="e.g., L'Osteria Downtown">
+        <input type="text" id="auth-restaurant-name" class="form-input" placeholder="e.g., Pizza Club Sargodha">
+      </div>
+      <div class="form-group" id="auth-currency-group" style="display: none;">
+        <label class="form-label" for="auth-currency-select">Currency</label>
+        <select id="auth-currency-select" class="form-select">
+          <option value="PKR" selected>PKR — Pakistani Rupee (Rs.)</option>
+          <option value="USD">USD — US Dollar ($)</option>
+          <option value="GBP">GBP — British Pound (£)</option>
+          <option value="EUR">EUR — Euro (€)</option>
+          <option value="AED">AED — UAE Dirham</option>
+          <option value="SAR">SAR — Saudi Riyal</option>
+        </select>
       </div>
       <div class="form-group">
         <label class="form-label" for="auth-email-input">Email Address</label>
-        <input type="email" id="auth-email-input" class="form-input" required placeholder="owner@restaurant.com" autocomplete="email">
+        <input type="email" id="auth-email-input" class="form-input" required placeholder="owner@restaurant.com"
+          autocomplete="email">
       </div>
-      <div class="form-group">
+      <div class="form-group" id="auth-password-group">
         <label class="form-label" for="auth-password-input">Password</label>
-        <input type="password" id="auth-password-input" class="form-input" required minlength="6" placeholder="••••••••" autocomplete="current-password">
+        <input type="password" id="auth-password-input" class="form-input" required minlength="6" maxlength="128" placeholder="••••••••" autocomplete="current-password">
+        <div id="auth-forgot-row" style="margin-top: 0.35rem; text-align: right;">
+          <button type="button" id="btn-mode-reset" class="btn-link-subtle">Forgot password?</button>
+        </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-danger btn-sm" id="btn-clear-token" style="display: none;">Sign Out</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-clear-token" style="display: none;">Sign
+          Out</button>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-close-auth-modal">Cancel</button>
         <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-auth">Sign In</button>
       </div>
@@ -799,20 +957,27 @@
       <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--text-main); margin: 0;">🔒 Privacy Policy</h3>
       <button type="button" class="btn btn-secondary btn-xs" id="btn-close-privacy">✕</button>
     </div>
-    <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Last updated: November 2026 · Pizza Club Sargodha &amp; Restaurant Money Engine</p>
-    
+    <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Last updated: November 2026 · Pizza Club Sargodha
+      &amp; Restaurant Money Engine</p>
+
     <div class="legal-content">
       <h4>1. Overview</h4>
-      <p>Restaurant Money Engine values the privacy and proprietary financial data of Pizza Club Sargodha and all affiliated restaurant operators. This policy details how data is managed across our Financial SaaS, QR Ordering, and Kitchen Display systems.</p>
-      
+      <p>Restaurant Money Engine values the privacy and proprietary financial data of Pizza Club Sargodha and all
+        affiliated restaurant operators. This policy details how data is managed across our Financial SaaS, QR Ordering,
+        and Kitchen Display systems.</p>
+
       <h4>2. Data Collection &amp; Confidentiality</h4>
-      <p>We process only operational data essential to restaurant financial engineering, including daily sales reconciliations, menu item recipe costs, sales volumes, and customer dine-in table orders.</p>
-      
+      <p>We process only operational data essential to restaurant financial engineering, including daily sales
+        reconciliations, menu item recipe costs, sales volumes, and customer dine-in table orders.</p>
+
       <h4>3. Financial &amp; Multi-Tenant Security</h4>
-      <p>All financial records, recipes, and gross sales figures are isolated using Row Level Security (RLS) policies within our dedicated PostgreSQL database. Data is encrypted in transit using industry-standard TLS/SSL.</p>
-      
+      <p>All financial records, recipes, and gross sales figures are isolated using Row Level Security (RLS) policies
+        within our dedicated PostgreSQL database. Data is encrypted in transit using industry-standard TLS/SSL.</p>
+
       <h4>4. QR Menu &amp; Customer Orders</h4>
-      <p>Customer order details (table number, items, payment method) placed through QR codes are retained strictly for kitchen fulfillment and financial ledger recording. We do not sell or share customer data with third parties.</p>
+      <p>Customer order details (table number, items, payment method) placed through QR codes are retained strictly for
+        kitchen fulfillment and financial ledger recording. We do not sell or share customer data with third parties.
+      </p>
     </div>
 
     <div class="modal-footer">
@@ -826,20 +991,26 @@
       <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--text-main); margin: 0;">📜 Terms of Service</h3>
       <button type="button" class="btn btn-secondary btn-xs" id="btn-close-terms">✕</button>
     </div>
-    <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Effective Date: 2026 · Restaurant Money Engine Financial Platform</p>
-    
+    <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0;">Effective Date: 2026 · Restaurant Money Engine
+      Financial Platform</p>
+
     <div class="legal-content">
       <h4>1. Acceptance of Terms</h4>
-      <p>By accessing or utilizing the Restaurant Money Engine financial dashboard, Menu Engineering Matrix, Recipe Costing, and Live Kitchen Display, you agree to these operational terms.</p>
-      
+      <p>By accessing or utilizing the Restaurant Money Engine financial dashboard, Menu Engineering Matrix, Recipe
+        Costing, and Live Kitchen Display, you agree to these operational terms.</p>
+
       <h4>2. Platform License &amp; Usage</h4>
-      <p>Pizza Club Sargodha is granted a production multi-device license for restaurant financial management, kitchen KDS operations, and guest tabletop QR ordering.</p>
-      
+      <p>Pizza Club Sargodha is granted a production multi-device license for restaurant financial management, kitchen
+        KDS operations, and guest tabletop QR ordering.</p>
+
       <h4>3. Financial Accuracy &amp; Reconciliation</h4>
-      <p>The platform provides calculations including Prime Cost %, Contribution Margins, and Profit What-If simulations based on data input by the restaurant. The restaurant is responsible for maintaining verified ingredient invoices and daily ledger entries.</p>
-      
+      <p>The platform provides calculations including Prime Cost %, Contribution Margins, and Profit What-If simulations
+        based on data input by the restaurant. The restaurant is responsible for maintaining verified ingredient
+        invoices and daily ledger entries.</p>
+
       <h4>4. Service Availability &amp; Support</h4>
-      <p>The application operates on high-availability cloud infrastructure with continuous health monitoring. Updates to kitchen display and real-time orders are delivered via automated background sync.</p>
+      <p>The application operates on high-availability cloud infrastructure with continuous health monitoring. Updates
+        to kitchen display and real-time orders are delivered via automated background sync.</p>
     </div>
 
     <div class="modal-footer">
@@ -847,48 +1018,83 @@
     </div>
   </dialog>
 
-  <!-- Global Application Footer -->
+  <!-- Global Pizza Club Sargodha Application Footer -->
   <footer class="app-footer">
     <div class="container footer-inner">
+      <!-- Column 1: Brand & Restaurant Introduction -->
       <div class="footer-brand-col">
         <div class="footer-brand">
-          <img src="assets/logo.png?v=3" alt="Pizza Club Logo" class="footer-logo">
+          <img src="assets/logo.png?v=3" alt="Pizza Club Sargodha Logo" class="footer-logo" width="48" height="48">
           <div>
             <h4 class="footer-restaurant-name">Pizza Club Sargodha</h4>
             <span class="footer-tagline">Taste Never Before...</span>
           </div>
         </div>
         <p class="footer-description">
-          Multi-Restaurant Financial SaaS &amp; Menu Matrix Engineering Platform. Real-time Prime Cost Tracking (&le;60%), Kasavana-Smith Matrix, Live Kitchen LED Display &amp; QR Table Ordering.
+          Serving fresh pizzas, burgers, rolls, and hot wings in Sargodha — powered by the Restaurant Money Engine for
+          real-time Prime Cost tracking, menu profitability engineering, live kitchen display, and QR tabletop ordering.
         </p>
       </div>
 
+      <!-- Column 2: Navigation -->
       <div class="footer-links-col">
-        <h5 class="footer-heading">Platform Modules</h5>
+        <h5 class="footer-heading">Navigation</h5>
         <ul class="footer-nav">
-          <li><a href="#" class="footer-tab-link" data-go-tab="tab-overview">📊 Financial Health &amp; Prime Cost</a></li>
-          <li><a href="#" class="footer-tab-link" data-go-tab="tab-matrix">👑 Menu Matrix Engineering</a></li>
-          <li><a href="#" class="footer-tab-link" data-go-tab="tab-recipes">🍽️ Recipe &amp; Plate Costing</a></li>
-          <li><a href="#" class="footer-tab-link" data-go-tab="tab-simulation">🔮 Profit Simulation Engine</a></li>
-          <li><a href="#" class="footer-tab-link" data-go-tab="tab-orders">🧾 Live Orders &amp; QR Menu</a></li>
+          <li><a href="#tab-overview" class="footer-tab-link" data-go-tab="tab-overview">📊 Financial Health</a></li>
+          <li><a href="#tab-matrix" class="footer-tab-link" data-go-tab="tab-matrix">⭐ Menu Matrix</a></li>
+          <li><a href="#tab-recipes" class="footer-tab-link" data-go-tab="tab-recipes">🍽️ Menu &amp; Recipes</a></li>
+          <li><a href="#tab-simulation" class="footer-tab-link" data-go-tab="tab-simulation">🔮 Profit Simulator</a>
+          </li>
+          <li><a href="#tab-orders" class="footer-tab-link" data-go-tab="tab-orders">🧾 Orders &amp; QR</a></li>
         </ul>
       </div>
 
+      <!-- Column 3: Location & Directory Contact Info -->
+      <div class="footer-contact-col">
+        <h5 class="footer-heading">Visit &amp; Contact</h5>
+        <address class="footer-address">
+          <p class="footer-address-line">
+            📍 Kachery Road, Near Circuit House, Awan Colony, Sargodha, Punjab, Pakistan
+          </p>
+          <a href="https://www.google.com/maps/dir/?api=1&amp;destination=Pizza+Club+Sargodha,+Kachery+Road,+Near+Circuit+House,+Awan+Colony,+Sargodha,+Punjab,+Pakistan"
+            target="_blank" rel="noopener noreferrer" class="footer-map-link">
+            🗺️ Get Google Maps Directions ↗
+          </a>
+
+          <div class="footer-phones" aria-label="Directory-listed contact numbers">
+            <a href="tel:+92483721655" class="footer-contact-link">📞 +92 48 3721655</a>
+            <a href="tel:+92483729875" class="footer-contact-link">📞 +92 48 3729875</a>
+            <a href="tel:+923001100755" class="footer-contact-link">📱 +92 300 1100755</a>
+          </div>
+
+          <a href="https://www.facebook.com/profile.php?id=100057428110005" target="_blank" rel="noopener noreferrer"
+            class="footer-social-link">
+            📘 Facebook Listing ↗
+          </a>
+        </address>
+        <p class="footer-directory-note">
+          Address, phone numbers, and Facebook listing reflect publicly listed directory information (pending owner
+          verification).
+        </p>
+      </div>
+
+      <!-- Column 4: System Status -->
       <div class="footer-status-col">
-        <h5 class="footer-heading">System Status &amp; Live Security</h5>
+        <h5 class="footer-heading">Platform Status</h5>
         <div class="footer-status-items">
           <div class="footer-status-row">
             <span class="footer-dot-green"></span>
-            <span>API Engine: <strong style="color: var(--emerald);">Operational</strong></span>
+            <span>API Engine: <strong id="footer-api-status" style="color: var(--emerald);">Checking…</strong></span>
           </div>
           <div class="footer-status-row">
             <span>🛡️ Database: <strong>Supabase PostgreSQL (RLS)</strong></span>
           </div>
           <div class="footer-status-row">
-            <span>💱 Currency: <strong>Pakistani Rupee (PKR)</strong></span>
+            <span>💱 Currency: <strong id="footer-currency-label">Pakistani Rupee (PKR)</strong></span>
           </div>
           <div class="footer-status-row">
-            <span>⚡ Kitchen KDS: <a href="led.html?r=f09f02fd-f467-4b8a-802b-b39efee0a831" target="_blank" class="footer-kds-link">Open Live LED Screen ↗</a></span>
+            <span>📺 Kitchen KDS: <a href="#" id="footer-kds-link" target="_blank" rel="noopener noreferrer"
+                class="footer-kds-link" data-tenant-ready="0">Open Live LED Screen ↗</a></span>
           </div>
         </div>
       </div>
@@ -897,7 +1103,7 @@
     <div class="footer-bottom-bar">
       <div class="container footer-bottom-inner">
         <p class="footer-copyright-line">
-          &copy; 2026 Pizza Club Sargodha · All rights reserved · 
+          &copy; 2026 Pizza Club Sargodha · All rights reserved ·
           <a href="#" id="link-privacy-policy" class="footer-legal-link">Privacy Policy</a>
           <span class="footer-legal-sep">|</span>
           <a href="#" id="link-terms-of-service" class="footer-legal-link">Terms of Service</a>
@@ -911,6 +1117,7 @@
   <div id="toast-container" class="toast-container"></div>
 
   <!-- Pure Vanilla ES Modules -->
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=4"></script>
 </body>
+
 </html>

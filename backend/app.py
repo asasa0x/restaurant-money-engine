@@ -17,6 +17,28 @@ def create_app(config_class=Config):
         static_url_path=""
     )
     app.config.from_object(config_class)
+    # Enforce hard request payload size ceiling (5 MB) to mitigate upload/JSON memory DoS.
+    # Note: Flask's default_config initializes MAX_CONTENT_LENGTH=None, so set explicitly.
+    if not app.config.get("MAX_CONTENT_LENGTH"):
+        app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+
+    @app.before_request
+    def enforce_max_content_length():
+        limit = app.config.get("MAX_CONTENT_LENGTH")
+        if limit and request.content_length is not None and request.content_length > limit:
+            return jsonify({
+                "success": False,
+                "error": "Request payload exceeds the 5 MB maximum limit.",
+                "code": "PAYLOAD_TOO_LARGE"
+            }), 413
+
+    @app.errorhandler(413)
+    def handle_payload_too_large(_exc):
+        return jsonify({
+            "success": False,
+            "error": "Request payload exceeds the 5 MB maximum limit.",
+            "code": "PAYLOAD_TOO_LARGE"
+        }), 413
 
     # Fail closed if any route ever runs without a restaurant context
     @app.errorhandler(TenantContextError)
@@ -27,8 +49,12 @@ def create_app(config_class=Config):
             "code": "FORBIDDEN_NO_RESTAURANT"
         }), 403
 
-    # Configure CORS for frontend-backend communication (e.g. Vercel <-> Render)
-    CORS(app, resources={r"/*": {"origins": Config.CORS_ORIGINS}})
+    # Configure CORS for frontend-backend communication with strict allow-list
+    CORS(
+        app,
+        resources={r"/*": {"origins": Config.CORS_ORIGINS}},
+        supports_credentials=True,
+    )
 
     # Apply strict HTTP security headers
     @app.after_request
@@ -37,6 +63,24 @@ def create_app(config_class=Config):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=(), payment=()"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; "
+            "worker-src 'self' blob:; "
+            "style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; "
+            "connect-src 'self' https://cdn.jsdelivr.net; "
+            "font-src 'self' data:; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'none'"
+        )
+        if request.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+            response.headers["Pragma"] = "no-cache"
+        elif request.path in ("/", "/dashboard", "/app") or request.path.endswith((".html", ".css", ".js")):
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
         return response
 
     # Register API blueprints (/health, /api/v1/daily-financials, /api/v1/menu-matrix, /api/v1/menu, /api/v1/simulation)

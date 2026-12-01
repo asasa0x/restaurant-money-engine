@@ -163,8 +163,10 @@ export const menu = {
 
       const tr = document.createElement("tr");
       tr.className = isActive ? "" : "item-archived";
+      const marginPrefix = margin >= 0 ? "+" : "";
+      const marginColor = margin >= 0 ? "text-emerald" : "text-rose";
       tr.innerHTML = `
-        <td>
+        <td data-label="Dish Name">
           <div class="menu-item-info" style="display: flex; flex-direction: column; gap: 0.15rem;">
             <div>
               <span class="font-bold">${escapeHtml(item.name)}</span>
@@ -173,24 +175,24 @@ export const menu = {
             ${desc ? `<small style="color: var(--text-muted); font-size: 0.78rem;">${escapeHtml(desc)}</small>` : ""}
           </div>
         </td>
-        <td><span class="category-tag">${escapeHtml(item.category || "General")}</span></td>
-        <td><strong>${formatCurrency(price)}</strong></td>
-        <td><span class="cost-tag">${formatCurrency(cost)}</span></td>
-        <td>
+        <td data-label="Category"><span class="category-tag">${escapeHtml(item.category || "General")}</span></td>
+        <td data-label="Selling Price"><strong>${formatCurrency(price)}</strong></td>
+        <td data-label="Plate Cost"><span class="cost-tag">${formatCurrency(cost)}</span></td>
+        <td data-label="Food Cost %">
           <span class="pct-pill ${foodCostPct > 35 ? "pct-high" : foodCostPct > 28 ? "pct-medium" : "pct-low"}">
             ${foodCostPct}%
           </span>
         </td>
-        <td><strong class="text-emerald">+${formatCurrency(margin)}</strong></td>
-        <td>
+        <td data-label="Portion Margin"><strong class="${marginColor}">${marginPrefix}${formatCurrency(margin)}</strong></td>
+        <td data-label="Actions">
           <div class="table-actions">
-            <button class="btn btn-secondary btn-xs btn-open-recipe" data-id="${item.id}" title="Manage Recipe BOM">
+            <button type="button" class="btn btn-secondary btn-xs btn-open-recipe" data-id="${escapeHtml(item.id)}" title="Manage Recipe BOM">
               🥣 Recipe
             </button>
-            <button class="btn btn-secondary btn-xs btn-edit-item" data-id="${item.id}" title="Edit Item">
+            <button type="button" class="btn btn-secondary btn-xs btn-edit-item" data-id="${escapeHtml(item.id)}" title="Edit Item">
               ✏️ Edit
             </button>
-            <button class="btn btn-danger btn-xs btn-delete-item" data-id="${item.id}" title="Delete Item">
+            <button type="button" class="btn btn-danger btn-xs btn-delete-item" data-id="${escapeHtml(item.id)}" title="Delete Item">
               🗑️ Delete
             </button>
           </div>
@@ -458,10 +460,10 @@ export const menu = {
           <input type="text" class="form-input scan-row-category" list="menu-category-datalist" value="${escapeHtml(item.category)}" placeholder="Category">
         </td>
         <td>
-          <input type="number" step="0.01" min="0" class="form-input scan-row-price" value="${item.selling_price}">
+          <input type="number" step="0.01" min="0" class="form-input scan-row-price" value="${Number(item.selling_price) || 0}">
         </td>
         <td>
-          <input type="number" step="0.01" min="0" class="form-input scan-row-cost" value="${item.cost_price}">
+          <input type="number" step="0.01" min="0" class="form-input scan-row-cost" value="${Number(item.cost_price) || 0}">
         </td>
         <td>
           <input type="text" class="form-input scan-row-desc" value="${escapeHtml(item.description || "")}" placeholder="Description / Sizes">
@@ -582,22 +584,32 @@ export const menu = {
       row.className = "recipe-ing-row";
       row.innerHTML = `
         <input type="text" class="form-input ing-name" placeholder="Ingredient name" value="${escapeHtml(ing.ingredient_name || "")}">
-        <input type="number" step="0.001" min="0" class="form-input ing-qty" placeholder="Qty" value="${ing.quantity || ""}">
+        <input type="number" step="0.001" min="0" class="form-input ing-qty" placeholder="Qty" value="${Number(ing.quantity) || ""}">
         <input type="text" class="form-input ing-unit" placeholder="Unit (kg, g, l)" value="${escapeHtml(ing.unit || "portion")}">
-        <input type="number" step="0.01" min="0" class="form-input ing-cost" placeholder="Unit Cost" value="${ing.unit_cost || ""}">
-        <span class="ing-subtotal font-bold">${formatCurrency((ing.quantity || 0) * (ing.unit_cost || 0))}</span>
+        <input type="number" step="0.01" min="0" class="form-input ing-cost" placeholder="Unit Cost" value="${Number(ing.unit_cost) || ""}">
+        <span class="ing-subtotal font-bold">${escapeHtml(formatCurrency((Number(ing.quantity) || 0) * (Number(ing.unit_cost) || 0)))}</span>
         <button type="button" class="btn btn-danger btn-xs btn-remove-ing">✕</button>
       `;
 
-      const updateSub = () => {
+      const syncAndUpdate = () => {
+        const nameVal = row.querySelector(".ing-name").value;
         const q = parseFloat(row.querySelector(".ing-qty").value || 0);
+        const u = row.querySelector(".ing-unit").value;
         const c = parseFloat(row.querySelector(".ing-cost").value || 0);
+        if (this.state.recipeIngredients[index]) {
+          this.state.recipeIngredients[index].ingredient_name = nameVal;
+          this.state.recipeIngredients[index].quantity = q;
+          this.state.recipeIngredients[index].unit = u;
+          this.state.recipeIngredients[index].unit_cost = c;
+        }
         row.querySelector(".ing-subtotal").textContent = formatCurrency(q * c);
         this.updateTotalRecipePreview();
       };
 
-      row.querySelector(".ing-qty").addEventListener("input", updateSub);
-      row.querySelector(".ing-cost").addEventListener("input", updateSub);
+      row.querySelector(".ing-name").addEventListener("input", syncAndUpdate);
+      row.querySelector(".ing-unit").addEventListener("input", syncAndUpdate);
+      row.querySelector(".ing-qty").addEventListener("input", syncAndUpdate);
+      row.querySelector(".ing-cost").addEventListener("input", syncAndUpdate);
       row.querySelector(".btn-remove-ing").addEventListener("click", () => {
         this.state.recipeIngredients.splice(index, 1);
         this.renderRecipeRows();
@@ -638,7 +650,8 @@ export const menu = {
     if (marginEl) {
       const margin = price - total;
       const pct = price > 0 ? (total / price * 100).toFixed(1) : 0;
-      marginEl.textContent = `Portion Margin: +${formatCurrency(margin)} (${pct}% food cost)`;
+      const prefix = margin >= 0 ? "+" : "";
+      marginEl.textContent = `Portion Margin: ${prefix}${formatCurrency(margin)} (${pct}% food cost)`;
     }
   },
 

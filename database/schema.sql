@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS public.restaurants (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(255) NOT NULL,
     currency VARCHAR(10) NOT NULL DEFAULT 'USD',
+    payment_details JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -33,7 +34,7 @@ CREATE INDEX IF NOT EXISTS idx_restaurants_name ON public.restaurants(name);
 CREATE TABLE IF NOT EXISTS public.profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     restaurant_id UUID REFERENCES public.restaurants(id) ON DELETE CASCADE,
-    role VARCHAR(50) NOT NULL DEFAULT 'member' CHECK (role IN ('owner', 'admin', 'manager', 'member')),
+    role VARCHAR(50) NOT NULL DEFAULT 'member' CONSTRAINT chk_profiles_role CHECK (role IN ('platform_admin', 'owner', 'admin', 'manager', 'cashier', 'member')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -152,12 +153,30 @@ BEFORE UPDATE ON public.recipes
 FOR EACH ROW EXECUTE FUNCTION public.update_recipe_timestamp();
 
 -- ----------------------------------------------------------------------------
--- 7. Row Level Security (RLS) & Helper Function
+-- 7. Row Level Security (RLS) & Helper Functions (Hardened search_path)
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.current_restaurant_id()
-RETURNS UUID AS $$
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
     SELECT restaurant_id FROM public.profiles WHERE id = auth.uid() LIMIT 1;
-$$ LANGUAGE sql STABLE SECURITY DEFINER;
+$$;
+
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS VARCHAR
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+    SELECT role FROM public.profiles WHERE id = auth.uid() LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.current_restaurant_id() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC;
 
 ALTER TABLE public.restaurants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -183,18 +202,20 @@ CREATE POLICY tenant_update_restaurants ON public.restaurants
         )
     );
 
--- Profiles Policies
+-- Profiles Policies (hardened: users cannot self-assign another restaurant_id or escalate role)
 DROP POLICY IF EXISTS tenant_select_profiles ON public.profiles;
 CREATE POLICY tenant_select_profiles ON public.profiles
     FOR SELECT USING (id = auth.uid() OR restaurant_id = public.current_restaurant_id());
 
 DROP POLICY IF EXISTS tenant_insert_profiles ON public.profiles;
-CREATE POLICY tenant_insert_profiles ON public.profiles
-    FOR INSERT WITH CHECK (id = auth.uid());
-
 DROP POLICY IF EXISTS tenant_update_profiles ON public.profiles;
 CREATE POLICY tenant_update_profiles ON public.profiles
-    FOR UPDATE USING (id = auth.uid()) WITH CHECK (id = auth.uid());
+    FOR UPDATE USING (id = auth.uid())
+    WITH CHECK (
+        id = auth.uid()
+        AND restaurant_id IS NOT DISTINCT FROM public.current_restaurant_id()
+        AND role IS NOT DISTINCT FROM public.current_user_role()
+    );
 
 -- Menu Items Policies
 DROP POLICY IF EXISTS tenant_select_menu_items ON public.menu_items;
@@ -385,5 +406,29 @@ CREATE POLICY tenant_select_order_items ON public.order_items
 DROP POLICY IF EXISTS tenant_delete_order_items ON public.order_items;
 CREATE POLICY tenant_delete_order_items ON public.order_items
     FOR DELETE
-    USING (restaurant_id = public.current_restaurant_id());
+    USING (
+        restaurant_id = public.current_restaurant_id()
+        AND public.current_user_role() IN ('owner', 'admin', 'manager')
+    );
+
+-- Least-privilege table permissions: block direct anonymous PostgREST access
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+        REVOKE ALL ON TABLE
+            public.restaurants,
+            public.profiles,
+            public.menu_items,
+            public.daily_financials,
+            public.item_sales_logs,
+            public.recipes,
+            public.orders,
+            public.order_items
+        FROM anon;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+        REVOKE INSERT, DELETE ON TABLE public.profiles FROM authenticated;
+        REVOKE INSERT, DELETE ON TABLE public.restaurants FROM authenticated;
+    END IF;
+END $$;
 

@@ -63,9 +63,9 @@ class Config:
     if raw_cors and raw_cors.strip() != "*":
         CORS_ORIGINS = [origin.strip() for origin in raw_cors.split(",") if origin.strip()]
     elif ENV == "production":
+        # Strictly scope default production CORS to this application's Vercel deployments
         CORS_ORIGINS = [
-            r"https://.*\.vercel\.app",
-            r"https://restaurant-money-engine.*\.vercel\.app"
+            r"https://restaurant-money-engine(?:-[a-z0-9-]+)?\.vercel\.app"
         ]
     else:
         CORS_ORIGINS = [

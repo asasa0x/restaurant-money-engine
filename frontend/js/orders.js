@@ -4,6 +4,7 @@
  */
 
 import { api, showToast, formatCurrency } from "./api.js";
+import { matrix } from "./matrix.js";
 
 const QR_LIB_URL = "js/vendor/qrcode.min.js";
 const POLL_MS = 5000;
@@ -61,8 +62,7 @@ export const orders = {
   },
 
   startPolling() {
-    clearInterval(this.state.timer);
-    this.loadPaymentSettings();
+    if (this.state.timer) return;
     this.state.timer = setInterval(() => {
       if (api.isAuthenticated() && !document.hidden) this.loadOrders(false);
     }, POLL_MS);
@@ -175,6 +175,13 @@ export const orders = {
 
     const pending = this.state.items.filter((o) => o.status === "pending").length;
     if (countEl) countEl.textContent = `${pending} pending`;
+    for (const badgeId of ["nav-orders-badge", "drawer-orders-badge"]) {
+      const badge = document.getElementById(badgeId);
+      if (badge) {
+        badge.textContent = String(pending);
+        badge.hidden = pending === 0;
+      }
+    }
 
     const visible = this.state.items.filter((o) => this.state.filter === "ALL" || o.status === this.state.filter);
     list.replaceChildren();
@@ -252,6 +259,9 @@ export const orders = {
     try {
       await api.put(`/api/v1/orders/${order.id}/status`, { status });
       showToast(`Order #${order.code} → ${status.toUpperCase()}`, "success");
+      if (status === "completed") {
+        matrix.loadMatrix();
+      }
     } catch (err) {
       order.status = prevStatus;
       this.render();
@@ -394,10 +404,8 @@ export const orders = {
       showToast("Please sign in first.", "error");
       return;
     }
+    // Never pass auth JWTs in URL query strings; same-origin led.html uses the HttpOnly session cookie or manual kitchen sign-in
     let url = `${window.location.origin}/led.html?r=${encodeURIComponent(restaurant.id)}`;
-    if (api.token) {
-      url += `&token=${encodeURIComponent(api.token)}`;
-    }
     if (mode) url += `&mode=${encodeURIComponent(mode)}`;
     window.open(url, "_blank", "noopener");
   },

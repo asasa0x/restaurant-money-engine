@@ -99,13 +99,21 @@ export const matrix = {
     if (acmEl) acmEl.textContent = formatCurrency(benchmarks.average_contribution_margin || 0);
     if (volEl) volEl.textContent = `${benchmarks.popularity_threshold || 0} units`;
 
-    const allItemsCount = (quadrants.stars?.length || 0) +
-                         (quadrants.plowhorses?.length || 0) +
-                         (quadrants.puzzles?.length || 0) +
-                         (quadrants.dogs?.length || 0);
+    const hasPuzzlesBox = Boolean(document.getElementById("quadrant-puzzles-list"));
+    const starsItems = hasPuzzlesBox
+      ? (quadrants.stars || [])
+      : [
+          ...(quadrants.stars || []),
+          ...(quadrants.puzzles || []).map((p) => ({ ...p, _isHighMarginPromo: true }))
+        ];
+    const plowItems = quadrants.plowhorses || [];
+    const puzzleItems = hasPuzzlesBox ? (quadrants.puzzles || []) : [];
+    const dogItems = quadrants.dogs || [];
+
+    const allItemsCount = starsItems.length + plowItems.length + puzzleItems.length + dogItems.length;
     if (totalItemsEl) totalItemsEl.textContent = `${allItemsCount} Dishes`;
 
-    // Update tab counts
+    // Update tab counts (counts always match visible cards)
     const qAll = document.getElementById("qtab-count-all");
     const qStars = document.getElementById("qtab-count-stars");
     const qPlow = document.getElementById("qtab-count-plowhorses");
@@ -113,20 +121,15 @@ export const matrix = {
     const qDogs = document.getElementById("qtab-count-dogs");
 
     if (qAll) qAll.textContent = String(allItemsCount);
-    if (qStars) qStars.textContent = String(quadrants.stars?.length || 0);
-    if (qPlow) qPlow.textContent = String(quadrants.plowhorses?.length || 0);
-    if (qPuzzles) qPuzzles.textContent = String(quadrants.puzzles?.length || 0);
-    if (qDogs) qDogs.textContent = String(quadrants.dogs?.length || 0);
+    if (qStars) qStars.textContent = String(starsItems.length);
+    if (qPlow) qPlow.textContent = String(plowItems.length);
+    if (qPuzzles) qPuzzles.textContent = String(puzzleItems.length);
+    if (qDogs) qDogs.textContent = String(dogItems.length);
 
     // Dynamically populate category filter options
     const filterSelect = document.getElementById("matrix-category-filter");
     if (filterSelect) {
-      const allItems = [
-        ...(quadrants.stars || []),
-        ...(quadrants.plowhorses || []),
-        ...(quadrants.puzzles || []),
-        ...(quadrants.dogs || [])
-      ];
+      const allItems = [...starsItems, ...plowItems, ...puzzleItems, ...dogItems];
       const categories = Array.from(new Set(allItems.map(i => i.category || "General"))).sort();
       filterSelect.innerHTML = `<option value="ALL">All Categories</option>` +
         categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
@@ -137,12 +140,12 @@ export const matrix = {
     }
 
     // 2. Render Each Quadrant
-    this.renderQuadrant("stars", quadrants.stars || []);
-    this.renderQuadrant("plowhorses", quadrants.plowhorses || []);
-    if (document.getElementById("quadrant-puzzles-list")) {
-      this.renderQuadrant("puzzles", quadrants.puzzles || []);
+    this.renderQuadrant("stars", starsItems);
+    this.renderQuadrant("plowhorses", plowItems);
+    if (hasPuzzlesBox) {
+      this.renderQuadrant("puzzles", puzzleItems);
     }
-    this.renderQuadrant("dogs", quadrants.dogs || []);
+    this.renderQuadrant("dogs", dogItems);
 
     // 3. Apply active quadrant visibility filter
     this.filterQuadrantBoxes();
@@ -183,6 +186,12 @@ export const matrix = {
       const foodCostPct = item.food_cost_pct ?? (Number(item.price) > 0 ? ((Number(item.cost) / Number(item.price)) * 100).toFixed(1) : 0);
       const totalProfit = item.total_profit ?? (margin * (Number(item.volume) || 0));
 
+      const marginPrefix = margin >= 0 ? "+" : "";
+      const marginClass = margin >= 0 ? "dish-margin" : "dish-margin text-rose";
+      const promoTag = item._isHighMarginPromo
+        ? `<span class="dish-promo-tag">💎 High Margin · Promote</span>`
+        : "";
+
       card.innerHTML = `
         <div class="dish-card-header">
           <div>
@@ -190,22 +199,25 @@ export const matrix = {
               <span class="dish-rank-tag">#${idx + 1}</span>
               ${escapeHtml(item.name)}
             </h4>
-            <span class="dish-category">${escapeHtml(item.category || "General")}</span>
+            <div class="dish-tags-row">
+              <span class="dish-category">${escapeHtml(item.category || "General")}</span>
+              ${promoTag}
+            </div>
           </div>
           <div class="dish-pricing">
             <span class="dish-price">${formatCurrency(item.price)}</span>
-            <span class="dish-margin">+${formatCurrency(margin)} margin</span>
+            <span class="${marginClass}">${marginPrefix}${formatCurrency(margin)} margin</span>
           </div>
         </div>
 
         <div class="dish-metrics-row">
           <div class="metric-chip">
             <span class="chip-label">📦 Volume:</span>
-            <span class="chip-val">${item.volume || 0} sold</span>
+            <span class="chip-val">${Number(item.volume) || 0} sold</span>
           </div>
           <div class="metric-chip">
             <span class="chip-label">🥩 Plate Cost:</span>
-            <span class="chip-val">${formatCurrency(item.cost)}</span>
+            <span class="chip-val">${escapeHtml(formatCurrency(item.cost))}</span>
           </div>
           <div class="metric-chip">
             <span class="chip-label">📊 Food Cost:</span>

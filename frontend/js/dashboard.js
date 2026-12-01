@@ -4,6 +4,15 @@
 
 import { api, EMPTY_STATE, showToast, formatCurrency } from "./api.js";
 
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export const dashboard = {
   state: {
     financials: { ...EMPTY_STATE.financials },
@@ -84,31 +93,27 @@ export const dashboard = {
     const pctEl = document.getElementById("kpi-prime-pct");
     const statusBadge = document.getElementById("prime-status-badge");
     const gaugeFill = document.getElementById("prime-gauge-fill");
-    const gaugePointer = document.getElementById("prime-gauge-pointer");
 
     const primePct = parseFloat(f.prime_cost_pct || 0);
     const targetPct = parseFloat(f.target_prime_cost_pct || 60.0);
     // Honor the server-computed status (zero-sales days must never display as HEALTHY)
     const status = f.status || (f.gross_sales > 0 && primePct <= targetPct ? "HEALTHY" : "ALERT");
     const isHealthy = status === "HEALTHY";
+    const isNoData = status === "NO_DATA";
 
     if (pctEl) {
-      pctEl.textContent = `${primePct.toFixed(1)}%`;
+      pctEl.textContent = isNoData ? "0.0%" : `${primePct.toFixed(1)}%`;
     }
 
     if (statusBadge) {
       statusBadge.textContent = status.replace("_", " ");
-      statusBadge.className = `status-pill ${isHealthy ? "status-healthy" : "status-alert"}`;
+      statusBadge.className = `status-pill ${isHealthy ? "status-healthy" : isNoData ? "status-neutral" : "status-alert"}`;
     }
 
     // 3. Visual Gauge Bar (0% to 100%, with benchmark pin at 60%)
     if (gaugeFill) {
       gaugeFill.style.width = `${Math.min(100, Math.max(0, primePct))}%`;
-      gaugeFill.className = `gauge-fill ${isHealthy ? "gauge-healthy" : "gauge-alert"}`;
-    }
-
-    if (gaugePointer) {
-      gaugePointer.style.left = `${Math.min(100, Math.max(0, primePct))}%`;
+      gaugeFill.className = `gauge-fill ${isHealthy || isNoData ? "gauge-healthy" : "gauge-alert"}`;
     }
 
     // Subtext summaries
@@ -258,11 +263,13 @@ export const dashboard = {
       `;
 
       // Value label on top of point
-      const formattedShort = formatScale(p.sales);
+      const formattedShort = escapeHtml(formatScale(p.sales));
+      const safeDateLabel = escapeHtml(p.dateLabel);
+      const safeDayLabel = escapeHtml(p.dayLabel);
       labelsSvg += `
         <text x="${p.x}" y="${Math.max(16, p.y - 12)}" class="chart-val-label">${formattedShort}</text>
-        <text x="${p.x}" y="${pad.top + plotH + 18}" text-anchor="middle" class="chart-axis-text" style="font-weight: 700;">${p.dateLabel}</text>
-        <text x="${p.x}" y="${pad.top + plotH + 32}" text-anchor="middle" class="chart-axis-text" style="fill: var(--text-dim);">${p.dayLabel}</text>
+        <text x="${p.x}" y="${pad.top + plotH + 18}" text-anchor="middle" class="chart-axis-text" style="font-weight: 700;">${safeDateLabel}</text>
+        <text x="${p.x}" y="${pad.top + plotH + 32}" text-anchor="middle" class="chart-axis-text" style="fill: var(--text-dim);">${safeDayLabel}</text>
       `;
 
       // Point circle
@@ -317,25 +324,28 @@ export const dashboard = {
 
       tooltip.innerHTML = `
         <div style="font-weight: 700; margin-bottom: 4px; color: var(--brand-gold); font-size: 0.85rem;">
-          📅 ${p.dateLabel} (${p.dayLabel || "Record"})
+          📅 ${escapeHtml(p.dateLabel)} (${escapeHtml(p.dayLabel || "Record")})
         </div>
-        <div style="margin-bottom: 3px;">💰 <strong>Gross Sales:</strong> ${formatCurrency(p.sales)}</div>
-        <div style="margin-bottom: 2px; color: #E8DFD1;">🥩 Food (COGS): ${formatCurrency(p.cogs)} <span style="opacity: 0.8;">(${cogsPct}%)</span></div>
-        <div style="margin-bottom: 2px; color: #E8DFD1;">👨‍🍳 Labor: ${formatCurrency(p.labor)} <span style="opacity: 0.8;">(${laborPct}%)</span></div>
+        <div style="margin-bottom: 3px;">💰 <strong>Gross Sales:</strong> ${escapeHtml(formatCurrency(p.sales))}</div>
+        <div style="margin-bottom: 2px; color: #E8DFD1;">🥩 Food (COGS): ${escapeHtml(formatCurrency(p.cogs))} <span style="opacity: 0.8;">(${cogsPct}%)</span></div>
+        <div style="margin-bottom: 2px; color: #E8DFD1;">👨‍🍳 Labor: ${escapeHtml(formatCurrency(p.labor))} <span style="opacity: 0.8;">(${laborPct}%)</span></div>
         <div style="border-top: 1px solid rgba(255,255,255,0.15); margin-top: 4px; padding-top: 4px; font-weight: 600;">
-          ⚡ Prime Cost: ${formatCurrency(primeTotal)} <span class="status-pill ${Number(primePct) <= 60 ? "status-healthy" : "status-alert"}" style="padding: 1px 6px; font-size: 0.72rem; margin-left: 4px;">${primePct}%</span>
+          ⚡ Prime Cost: ${escapeHtml(formatCurrency(primeTotal))} <span class="status-pill ${Number(primePct) <= 60 ? "status-healthy" : "status-alert"}" style="padding: 1px 6px; font-size: 0.72rem; margin-left: 4px;">${primePct}%</span>
         </div>
       `;
 
-      // Position tooltip relative to container
+      // Position tooltip relative to container and clamp horizontally so narrow screens never clip
+      tooltip.style.display = "block";
       const rect = container.getBoundingClientRect();
       const targetRect = targetEl.getBoundingClientRect();
-      const posX = targetRect.left - rect.left + targetRect.width / 2;
-      const posY = targetRect.top - rect.top;
+      const tipW = tooltip.offsetWidth || 190;
+      const halfTip = tipW / 2;
+      const rawX = targetRect.left - rect.left + targetRect.width / 2;
+      const clampedX = Math.max(halfTip + 8, Math.min(rect.width - halfTip - 8, rawX));
+      const posY = Math.max(12, targetRect.top - rect.top);
 
-      tooltip.style.left = `${posX}px`;
+      tooltip.style.left = `${clampedX}px`;
       tooltip.style.top = `${posY}px`;
-      tooltip.style.display = "block";
       tooltip.style.opacity = "1";
     };
 
@@ -373,7 +383,7 @@ export const dashboard = {
     const entryDate = document.getElementById("entry-date")?.value || new Date().toISOString().split("T")[0];
 
     if (sales <= 0) {
-      showToast("Gross sales must be greater than $0", "error");
+      showToast("Gross sales must be greater than 0.", "error");
       return;
     }
 
@@ -390,7 +400,12 @@ export const dashboard = {
 
       const res = await api.post("/api/v1/daily-financials", payload);
       if (res && res.metrics) {
-        showToast("Daily financials recorded in Supabase database!", "success");
+        showToast(
+          res.updated
+            ? `Updated daily financials for ${entryDate} in Supabase!`
+            : "Daily financials recorded in Supabase database!",
+          "success"
+        );
       }
 
       // Reload financials so that the 7-day trend chart and metrics refresh immediately

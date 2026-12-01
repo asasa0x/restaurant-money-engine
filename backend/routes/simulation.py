@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify
-from backend.middleware.auth import require_auth
+from backend.middleware.auth import require_auth, require_roles, MANAGEMENT_ROLES
 from backend.middleware.errors import database_error_response
 from backend.middleware.tenant import current_restaurant_id
 from backend.services.supabase_client import supabase
@@ -22,6 +22,7 @@ def _pct(payload, primary, alias):
 
 @simulation_bp.route("/run", methods=["POST"])
 @require_auth
+@require_roles(*MANAGEMENT_ROLES)
 def run_profit_simulation():
     """
     POST /api/v1/simulation/run

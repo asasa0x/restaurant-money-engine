@@ -295,7 +295,8 @@ def parse_menu_text(raw_text: str, expand_sizes: bool = False) -> list[dict]:
 def _extract_via_gemini_vision(image_bytes: bytes, mime_type: str, api_key: str) -> list[dict]:
     """Use Gemini Vision REST API to extract menu items from an uploaded screenshot."""
     b64_data = base64.b64encode(image_bytes).decode("ascii")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
+    headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
     prompt = (
         "Extract every menu item from this restaurant menu image. "
         "Return ONLY a valid JSON object with key 'items', where each element has: "
@@ -311,7 +312,7 @@ def _extract_via_gemini_vision(image_bytes: bytes, mime_type: str, api_key: str)
         }],
         "generationConfig": {"responseMimeType": "application/json"},
     }
-    resp = httpx.post(url, json=payload, timeout=30.0)
+    resp = httpx.post(url, headers=headers, json=payload, timeout=30.0)
     resp.raise_for_status()
     candidates = resp.json().get("candidates") or []
     text = candidates[0]["content"]["parts"][0]["text"]

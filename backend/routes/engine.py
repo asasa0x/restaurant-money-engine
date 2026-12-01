@@ -1,7 +1,7 @@
 from datetime import date
 from collections import defaultdict
 from flask import Blueprint, request, jsonify
-from backend.middleware.auth import require_auth
+from backend.middleware.auth import require_auth, require_roles, MANAGEMENT_ROLES
 from backend.middleware.errors import database_error_response
 from backend.middleware.tenant import current_restaurant_id
 from backend.services.supabase_client import supabase
@@ -17,6 +17,7 @@ def _bad_request(message):
 
 @engine_bp.route("/daily-financials", methods=["GET"])
 @require_auth
+@require_roles(*MANAGEMENT_ROLES)
 def get_daily_financials():
     """
     GET /api/v1/daily-financials
@@ -69,6 +70,7 @@ def get_daily_financials():
 
 @engine_bp.route("/daily-financials", methods=["POST"])
 @require_auth
+@require_roles(*MANAGEMENT_ROLES)
 def save_daily_financials():
     """
     POST /api/v1/daily-financials
@@ -123,10 +125,25 @@ def save_daily_financials():
         "status": metrics["status"]
     }
 
+    updated_existing = False
     try:
         res = supabase.table("daily_financials").insert(record).execute()
     except Exception as exc:
-        return database_error_response(exc, "daily_financials insert")
+        msg = str(exc).lower()
+        if "23505" in msg or "duplicate key" in msg or "uq_daily_financials_restaurant_date" in msg:
+            try:
+                res = (
+                    supabase.table("daily_financials")
+                    .update(record)
+                    .eq("restaurant_id", restaurant_id)
+                    .eq("date", str(entry_date))
+                    .execute()
+                )
+                updated_existing = True
+            except Exception as update_exc:
+                return database_error_response(update_exc, "daily_financials update")
+        else:
+            return database_error_response(exc, "daily_financials insert")
 
     if not res or not res.data:
         return database_error_response(
@@ -135,17 +152,19 @@ def save_daily_financials():
 
     return jsonify({
         "success": True,
+        "updated": updated_existing,
         "metrics": metrics,
         "saved_record": res.data[0]
-    }), 201
+    }), (200 if updated_existing else 201)
 
 
 @engine_bp.route("/menu-matrix", methods=["GET"])
 @require_auth
+@require_roles(*MANAGEMENT_ROLES)
 def get_menu_matrix():
     """
     GET /api/v1/menu-matrix
-    Queries menu_items and item_sales_logs for the caller's restaurant only,
+    Queries active menu_items and item_sales_logs for the caller's restaurant only,
     calculates the 4-quadrant Kasavana-Smith Menu Matrix, and returns categorized JSON.
     """
     restaurant_id = current_restaurant_id()
@@ -155,6 +174,7 @@ def get_menu_matrix():
             supabase.table("menu_items")
             .select("id, name, category, price, cost")
             .eq("restaurant_id", restaurant_id)
+            .eq("is_active", True)
             .execute()
         )
         sales_res = (

@@ -549,6 +549,46 @@ class TestSecretKeyConfiguration(unittest.TestCase):
         self.assertTrue(Config.SECRET_KEY)
         self.assertFalse(str(Config.SECRET_KEY).lower().startswith("dev-secret"))
 
+
+class TestSupabaseAndRbacEnhancements(BaseApiTest):
+    def test_daily_financials_same_day_duplicate_updates_existing_row(self):
+        self.db.fail("daily_financials", "insert", Exception("23505 duplicate key value violates unique constraint uq_daily_financials_restaurant_date"), times=1)
+        res = self.call("post", "/api/v1/daily-financials", token="token-alice", json={
+            "gross_sales": 2500, "cogs": 700, "labor_cost": 600, "date": "2026-01-01"
+        })
+        self.assertEqual(res.status_code, 200)
+        body = res.get_json()
+        self.assertTrue(body["success"])
+        self.assertTrue(body["updated"])
+        self.assertEqual(body["saved_record"]["gross_sales"], 2500.0)
+
+    def test_menu_matrix_excludes_archived_items(self):
+        self.db.tables["menu_items"].append({
+            "id": "m_archived", "restaurant_id": R1, "name": "Retired Dish", "category": "Mains",
+            "selling_price": 100.0, "price": 100.0, "cost_price": 10.0, "cost": 10.0, "is_active": False
+        })
+        res = self.call("get", "/api/v1/menu-matrix", token="token-alice")
+        self.assertEqual(res.status_code, 200)
+        ids = {i["id"] for i in res.get_json()["data"]["items"]}
+        self.assertNotIn("m_archived", ids)
+        self.assertEqual(ids, {"m1", "m2"})
+
+    def test_rbac_blocks_member_role_from_financial_writes(self):
+        self.db.tables["profiles"].append({"id": "u_staff", "restaurant_id": R1, "role": "member"})
+        with patch.dict(TOKENS, {"token-staff": "u_staff"}):
+            res_fin = self.call("post", "/api/v1/daily-financials", token="token-staff", json=VALID_DAILY)
+            self.assertEqual(res_fin.status_code, 403)
+            self.assertEqual(res_fin.get_json()["code"], "INSUFFICIENT_ROLE")
+
+            res_pay = self.call("put", "/api/v1/orders/payment-settings", token="token-staff", json={"bank_name": "Evil Bank"})
+            self.assertEqual(res_pay.status_code, 403)
+            self.assertEqual(res_pay.get_json()["code"], "INSUFFICIENT_ROLE")
+
+    def test_isolated_auth_client_is_distinct_from_singleton(self):
+        from backend.services.supabase_client import create_auth_client
+        auth_client = create_auth_client()
+        self.assertIsNot(auth_client, supabase)
+
     def test_real_process_refuses_to_boot_in_production_without_secret(self):
         env_file = dotenv_values(ROOT / ".env") if (ROOT / ".env").is_file() else {}
         if "SECRET_KEY" in env_file or "FLASK_ENV" in env_file:

@@ -19,40 +19,106 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=3">
 
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/order.css">
+  <link rel="stylesheet" href="css/style.css?v=4">
+  <link rel="stylesheet" href="css/order.css?v=4">
 </head>
 <body class="customer-body">
 
   <header class="co-header">
     <div class="co-header-main">
-      <div style="display: flex; align-items: center; gap: 0.75rem;">
-        <img src="assets/logo.png?v=3" alt="Pizza Club Logo" class="navbar-logo" title="Pizza Club - Taste Never Before...">
-        <div>
-          <h1 id="co-restaurant-name" style="font-size: 1.15rem; font-weight: 800; color: var(--brand-gold); line-height: 1.15; margin: 0;">Pizza Club</h1>
-          <p style="font-size: 0.75rem; color: #FFF2D6; font-style: italic; margin: 1px 0 0; opacity: 0.95;">Taste Never Before...</p>
+      <a href="#top" id="co-brand-home" class="co-brand-link" title="Back to top">
+        <img src="assets/logo.png?v=3" alt="Pizza Club Logo" class="navbar-logo" width="44" height="44">
+        <div class="co-brand-text">
+          <h1 id="co-restaurant-name">Pizza Club</h1>
+          <p class="co-brand-tagline">Taste Never Before...</p>
         </div>
-      </div>
+      </a>
       <span id="co-table-badge" class="co-table-badge" hidden></span>
     </div>
     <input id="co-search" class="form-input co-search" type="search" placeholder="🔍 Search menu…" aria-label="Search menu" hidden>
     <nav id="co-categories" class="co-categories" aria-label="Menu categories"></nav>
+
+    <!-- Persistent Active Order Bar (nested inside sticky header so it never overlaps/gaps) -->
+    <div id="co-active-order-bar" class="co-active-order-bar" hidden>
+      <div class="co-active-order-info">
+        <span class="co-pulse-dot"></span>
+        <span>Active Order <strong id="co-active-order-code">#---</strong></span>
+        <span id="co-active-order-status" class="co-status-pill pending">pending</span>
+      </div>
+      <button type="button" id="co-view-active-order" class="btn btn-xs btn-primary">Track Order →</button>
+    </div>
   </header>
 
-  <!-- Persistent Active Order Bar (shown when an order is in progress) -->
-  <div id="co-active-order-bar" class="co-active-order-bar" hidden>
-    <div class="co-active-order-info">
-      <span class="co-pulse-dot"></span>
-      <span>Active Order <strong id="co-active-order-code">#---</strong></span>
-      <span id="co-active-order-status" class="co-status-pill pending">pending</span>
-    </div>
-    <button type="button" id="co-view-active-order" class="btn btn-xs btn-primary">Track Order →</button>
-  </div>
-
-  <main class="co-main">
+  <main id="top" class="co-main">
     <div id="co-status" class="co-status" role="status">Loading menu…</div>
     <div id="co-menu"></div>
   </main>
+
+  <!-- Restaurant Branded Guest Footer -->
+  <footer class="app-footer co-footer">
+    <div class="container footer-inner co-footer-inner">
+      <div class="footer-brand-col">
+        <div class="footer-brand">
+          <img src="assets/logo.png?v=3" alt="Pizza Club Sargodha Logo" class="footer-logo" width="44" height="44">
+          <div>
+            <h4 class="footer-restaurant-name">Pizza Club Sargodha</h4>
+            <span class="footer-tagline">Taste Never Before...</span>
+          </div>
+        </div>
+        <p class="footer-description">
+          Freshly baked pizzas, burgers, shawarmas, paratha rolls, and hot wings served hot in Sargodha with instant QR table ordering.
+        </p>
+      </div>
+
+      <div class="footer-contact-col">
+        <h5 class="footer-heading">Location &amp; Contact</h5>
+        <address class="footer-address">
+          <p class="footer-address-line">
+            📍 Kachery Road, Near Circuit House, Awan Colony, Sargodha, Punjab, Pakistan
+          </p>
+          <a
+            href="https://www.google.com/maps/dir/?api=1&amp;destination=Pizza+Club+Sargodha,+Kachery+Road,+Near+Circuit+House,+Awan+Colony,+Sargodha,+Punjab,+Pakistan"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="footer-map-link"
+          >
+            🗺️ Get Google Maps Directions ↗
+          </a>
+          <div class="footer-phones" aria-label="Directory-listed contact numbers">
+            <a href="tel:+92483721655" class="footer-contact-link">📞 +92 48 3721655</a>
+            <a href="tel:+92483729875" class="footer-contact-link">📞 +92 48 3729875</a>
+            <a href="tel:+923001100755" class="footer-contact-link">📱 +92 300 1100755</a>
+          </div>
+          <a
+            href="https://www.facebook.com/profile.php?id=100057428110005"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="footer-social-link"
+          >
+            📘 Facebook Listing ↗
+          </a>
+        </address>
+        <p class="footer-directory-note">
+          Address, phone numbers, and Facebook listing reflect publicly listed directory information (pending owner verification).
+        </p>
+      </div>
+
+      <div class="footer-links-col">
+        <h5 class="footer-heading">Quick Links</h5>
+        <ul class="footer-nav">
+          <li><a href="#top" id="co-footer-top" class="footer-tab-link">↑ Back to Menu Top</a></li>
+          <li><a href="#" id="co-footer-cart" class="footer-tab-link">🛒 View Your Cart</a></li>
+          <li><a href="#" id="co-footer-track" class="footer-tab-link">⏱ Track Active Order</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer-bottom-bar">
+      <div class="container footer-bottom-inner">
+        <p class="footer-copyright-line">&copy; 2026 Pizza Club Sargodha · All rights reserved</p>
+      </div>
+    </div>
+  </footer>
 
   <!-- Sticky cart bar -->
   <button id="co-cart-bar" class="co-cart-bar" type="button" hidden>
@@ -136,7 +202,7 @@
     </div>
   </dialog>
 
-  <script type="module" src="js/customer-order.js"></script>
+  <script type="module" src="js/customer-order.js?v=4"></script>
 </body>
 </html>
 

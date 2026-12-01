@@ -313,6 +313,22 @@ class TestOwnerOrders(OrderingTestBase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(self.db.tables["orders"][0]["status"], "preparing")
 
+    def test_completing_order_syncs_item_sales_logs_idempotently(self):
+        own_id, _ = self.seed_orders()
+        headers = self.owner_headers(REST_A)
+        res1 = self.client.put(f"/api/v1/orders/{own_id}/status", json={"status": "completed"}, headers=headers)
+        self.assertEqual(res1.status_code, 200)
+        logs = self.db.tables.get("item_sales_logs", [])
+        self.assertEqual(len(logs), 2)
+        self.assertEqual({(l["item_id"], l["quantity"]) for l in logs},
+                         {(self.pizza["id"], 2), (self.burger["id"], 1)})
+        self.assertTrue(all(l["restaurant_id"] == REST_A for l in logs))
+
+        # Completing an already-completed order must not double-count sales logs
+        res2 = self.client.put(f"/api/v1/orders/{own_id}/status", json={"status": "completed"}, headers=headers)
+        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(len(self.db.tables.get("item_sales_logs", [])), 2)
+
     def test_owner_cannot_update_another_restaurants_order(self):
         _, foreign_id = self.seed_orders()
         res = self.client.put(f"/api/v1/orders/{foreign_id}/status", json={"status": "cancelled"},
@@ -376,10 +392,38 @@ class TestCustomerPageStatic(unittest.TestCase):
         frontend = Path(__file__).resolve().parent.parent / "frontend"
         html = (frontend / "led.html").read_text(encoding="utf-8")
         js = (frontend / "js" / "led.js").read_text(encoding="utf-8")
-        for element_id in ("led-list-pending", "led-list-preparing", "led-list-ready", "led-mode-btn"):
+        for element_id in ("led-list-pending", "led-list-preparing", "led-list-ready", "led-mode-btn", "led-back-dashboard"):
             self.assertIn(f'id="{element_id}"', html)
         self.assertIn("led.js", html)
         self.assertNotIn("innerHTML", js)
+
+    def test_frontend_security_no_hardcoded_creds_no_url_jwt_and_pizza_club_footer(self):
+        from pathlib import Path
+        frontend = Path(__file__).resolve().parent.parent / "frontend"
+        for rel in ("index.html", "order.html", "led.html", "js/app.js", "js/led.js", "js/orders.js", "js/api.js"):
+            text = (frontend / rel).read_text(encoding="utf-8")
+            self.assertNotIn("PizzaClubSargodha2026", text, f"Hardcoded password found in {rel}")
+            self.assertNotIn("pizzaclub.sargodha@", text, f"Hardcoded workspace email found in {rel}")
+
+        orders_js = (frontend / "js" / "orders.js").read_text(encoding="utf-8")
+        self.assertNotIn("&token=", orders_js)
+
+        api_js = (frontend / "js" / "api.js").read_text(encoding="utf-8")
+        self.assertNotIn("toast.innerHTML", api_js)
+
+        for page in ("index.html", "order.html"):
+            html = (frontend / page).read_text(encoding="utf-8")
+            self.assertIn("Kachery Road, Near Circuit House, Awan Colony, Sargodha, Punjab, Pakistan", html)
+            self.assertIn("tel:+92483721655", html)
+            self.assertIn("tel:+92483729875", html)
+            self.assertIn("tel:+923001100755", html)
+            self.assertIn("https://www.facebook.com/profile.php?id=100057428110005", html)
+            self.assertIn("google.com/maps/dir/", html)
+
+        index_html = (frontend / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="mobile-nav-drawer"', index_html)
+        self.assertIn('id="btn-mobile-menu"', index_html)
+        self.assertNotIn("f09f02fd-f467-4b8a-802b-b39efee0a831", index_html)
 
 
 class TestPublicLedBoard(OrderingTestBase):

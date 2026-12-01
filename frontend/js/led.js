@@ -1,17 +1,29 @@
 /**
  * Live LED / Kitchen Display System (KDS) Board
- * Opens at /led.html?r=<restaurant_id> — auto-refreshes every 3 seconds.
+ * Opens at /led.html?r=<restaurant_id>&mode=<kitchen|hall> — auto-refreshes every 3 seconds.
+ * Uses secure manual kitchen staff authentication (no hardcoded credentials, no JWTs in URLs).
  */
 
 const params = new URLSearchParams(window.location.search);
 const restaurantId = (params.get("r") || "").trim();
 const initialMode = (params.get("mode") || "").trim().toLowerCase();
 
-const urlToken = params.get("token") || (window.location.hash.includes("token=") ? new URLSearchParams(window.location.hash.substring(1)).get("token") : null);
+// Scrub any legacy ?token= query parameter immediately so tokens are not retained in browser history
+if (params.has("token")) {
+  params.delete("token");
+  const cleanSearch = params.toString();
+  const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ""}`;
+  try {
+    window.history.replaceState({}, document.title, cleanUrl);
+  } catch {
+    /* ignore history API restrictions */
+  }
+}
 
+const staticDevPorts = new Set(["3000", "4173", "5173", "5500", "5501", "8080"]);
 const isLocalDev =
   (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") &&
-  window.location.port !== "5000";
+  staticDevPorts.has(window.location.port);
 const API_BASE = isLocalDev ? "http://127.0.0.1:5000" : "";
 
 const PAYMENT_LABELS = {
@@ -21,24 +33,30 @@ const PAYMENT_LABELS = {
   bank_transfer: "🏦 Bank",
 };
 
-const DEFAULT_WORKSPACE_EMAIL = "pizzaclub.sargodha@restaurantmoneyengine.com";
-const DEFAULT_WORKSPACE_PASS = "PizzaClubSargodha2026!";
-
 const POLL_MS = 3000;
+const FETCH_CREDENTIALS = API_BASE ? "include" : "same-origin";
+
+// Purge any legacy JWT previously stored in localStorage
+try {
+  localStorage.removeItem("rme_auth_token");
+  localStorage.removeItem("rme_auth_user");
+  localStorage.removeItem("rme_auth_restaurant");
+} catch {
+  /* ignore storage restrictions */
+}
 
 const state = {
   orders: [],
   knownPending: new Set(),
   knownReady: new Set(),
   firstLoad: true,
-  showItems: true,
+  showItems: initialMode !== "hall",
   soundEnabled: true,
-  token: urlToken || localStorage.getItem("rme_auth_token") || "",
+  token: "",
+  sessionRestaurantId: "",
+  cookieAuthenticated: false,
+  lastBoardSignature: "",
 };
-
-if (urlToken) {
-  try { localStorage.setItem("rme_auth_token", urlToken); } catch {}
-}
 
 const $ = (id) => document.getElementById(id);
 
@@ -80,102 +98,96 @@ function playChime(freq = 880) {
   }
 }
 
-async function tryAutoConnect() {
-  if (state.token && hasKitchenAccess()) return true;
-  try {
-    const response = await fetch(`${API_BASE}/api/v1/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({
-        email: DEFAULT_WORKSPACE_EMAIL,
-        password: DEFAULT_WORKSPACE_PASS,
-      }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (response.ok && data.access_token) {
-      state.token = data.access_token;
-      localStorage.setItem("rme_auth_token", data.access_token);
-      if (data.user) localStorage.setItem("rme_auth_user", JSON.stringify(data.user));
-      if (data.restaurant) localStorage.setItem("rme_auth_restaurant", JSON.stringify(data.restaurant));
-      updateKitchenAuthButton();
-      return true;
-    }
-  } catch {
-    /* ignore auto-connect network error */
-  }
-  return false;
-}
-
 function hasKitchenAccess() {
-  if (!state.token) return false;
-  try {
-    const rest = JSON.parse(localStorage.getItem("rme_auth_restaurant") || "null");
-    if (rest?.id && restaurantId && rest.id.toLowerCase() !== restaurantId.toLowerCase()) return false;
-  } catch {
-    /* ignore */
+  if (!state.token && !state.cookieAuthenticated) return false;
+  if (state.sessionRestaurantId && restaurantId && state.sessionRestaurantId.toLowerCase() !== restaurantId.toLowerCase()) {
+    return false;
   }
   return true;
+}
+
+async function checkExistingKitchenSession() {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
+      method: "GET",
+      credentials: FETCH_CREDENTIALS,
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) return;
+    const data = await res.json().catch(() => ({}));
+    if (data?.restaurant?.id) {
+      if (!restaurantId || data.restaurant.id.toLowerCase() === restaurantId.toLowerCase()) {
+        state.cookieAuthenticated = true;
+        state.sessionRestaurantId = data.restaurant.id;
+        updateKitchenAuthButton();
+        renderBoard();
+      }
+    }
+  } catch {
+    /* ignore unauthenticated probe */
+  }
 }
 
 function updateKitchenAuthButton() {
   const btn = $("led-kitchen-auth-btn");
   if (!btn) return;
   if (hasKitchenAccess()) {
-    btn.textContent = "👨‍🍳 Kitchen Active";
+    btn.textContent = "👨‍🍳 Kitchen Active (Sign Out)";
     btn.className = "btn btn-primary btn-sm";
   } else {
-    btn.textContent = "👨‍🍳 Kitchen Sign In";
+    btn.textContent = "🔐 Kitchen Sign In";
     btn.className = "btn btn-secondary btn-sm";
   }
 }
 
+function updateModeButton() {
+  const btn = $("led-mode-btn");
+  if (!btn) return;
+  btn.textContent = state.showItems ? "Mode: Kitchen (Items)" : "Mode: Hall LED (Table Only)";
+}
+
+function updateFullscreenButton() {
+  const btn = $("led-fullscreen-btn");
+  if (!btn) return;
+  btn.textContent = document.fullscreenElement ? "✕ Exit Fullscreen" : "⛶ Fullscreen";
+}
+
 async function setOrderStatus(order, status) {
   if (!hasKitchenAccess()) {
-    const connected = await tryAutoConnect();
-    if (!connected) {
-      $("led-auth-modal")?.showModal();
-      return;
-    }
+    const errEl = $("led-auth-error");
+    if (errEl) errEl.hidden = true;
+    $("led-auth-modal")?.showModal();
+    return;
   }
 
-  // 1. Instant Optimistic UI update (0ms delay!)
+  // Optimistic UI update
   const prevStatus = order.status;
   order.status = status;
   state.lastBoardSignature = state.orders.map((o) => `${o.id}:${o.status}`).join("|");
   playChime(status === "accepted" ? 659 : status === "ready" ? 1046 : 880);
   renderBoard();
 
-  // 2. Persist to backend in background
   try {
-    let response = await fetch(`${API_BASE}/api/v1/orders/${encodeURIComponent(order.id)}/status`, {
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+    if (state.token) {
+      headers.Authorization = `Bearer ${state.token}`;
+    }
+    const response = await fetch(`${API_BASE}/api/v1/orders/${encodeURIComponent(order.id)}/status`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: `Bearer ${state.token}`,
-      },
+      credentials: FETCH_CREDENTIALS,
+      headers,
       body: JSON.stringify({ status }),
     });
-    if (response.status === 401) {
-      const reconnected = await tryAutoConnect();
-      if (reconnected) {
-        response = await fetch(`${API_BASE}/api/v1/orders/${encodeURIComponent(order.id)}/status`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            Authorization: `Bearer ${state.token}`,
-          },
-          body: JSON.stringify({ status }),
-        });
-      }
-    }
     if (response.status === 401) {
       order.status = prevStatus;
       state.lastBoardSignature = "";
       renderBoard();
       state.token = "";
-      localStorage.removeItem("rme_auth_token");
+      state.cookieAuthenticated = false;
+      state.sessionRestaurantId = "";
       updateKitchenAuthButton();
       $("led-auth-modal")?.showModal();
       return;
@@ -191,6 +203,8 @@ async function setOrderStatus(order, status) {
 }
 
 function buildKitchenActions(order) {
+  if (!hasKitchenAccess() || !state.showItems) return null;
+
   const wrap = node("div", "led-actions");
   const addBtn = (label, cls, nextStatus, confirmMsg = null) => {
     const btn = node("button", `btn btn-sm ${cls}`, label);
@@ -322,7 +336,6 @@ async function fetchBoard() {
 
     $("led-sync-status").textContent = `Live · ${incoming.length} active order${incoming.length === 1 ? "" : "s"} · Auto-updates every 3s`;
 
-    // Smart DOM diffing: only re-render DOM if orders or statuses actually changed!
     const signature = incoming.map((o) => `${o.id}:${o.status}`).join("|");
     if (state.firstLoad || signature !== state.lastBoardSignature) {
       state.lastBoardSignature = signature;
@@ -347,9 +360,9 @@ function updateElapsedClocks() {
 }
 
 function bindControls() {
-  $("led-mode-btn")?.addEventListener("click", (e) => {
+  $("led-mode-btn")?.addEventListener("click", () => {
     state.showItems = !state.showItems;
-    e.target.textContent = state.showItems ? "Mode: Kitchen (Items)" : "Mode: Hall LED (Table Only)";
+    updateModeButton();
     renderBoard();
   });
 
@@ -365,15 +378,28 @@ function bindControls() {
       document.exitFullscreen?.().catch(() => {});
     }
   });
+  document.addEventListener("fullscreenchange", updateFullscreenButton);
 
-  $("led-kitchen-auth-btn")?.addEventListener("click", () => {
+  $("led-kitchen-auth-btn")?.addEventListener("click", async () => {
     if (hasKitchenAccess()) {
+      if (!confirm("Sign out kitchen staff from this LED screen?")) return;
+      try {
+        await fetch(`${API_BASE}/api/v1/auth/logout`, {
+          method: "POST",
+          credentials: FETCH_CREDENTIALS,
+          headers: { Accept: "application/json" },
+        });
+      } catch {
+        /* best-effort logout */
+      }
       state.token = "";
-      localStorage.removeItem("rme_auth_token");
+      state.cookieAuthenticated = false;
+      state.sessionRestaurantId = "";
       updateKitchenAuthButton();
       renderBoard();
     } else {
-      $("led-auth-error").hidden = true;
+      const errEl = $("led-auth-error");
+      if (errEl) errEl.hidden = true;
       $("led-auth-modal")?.showModal();
     }
   });
@@ -398,6 +424,7 @@ function bindControls() {
     try {
       const response = await fetch(`${API_BASE}/api/v1/auth/login`, {
         method: "POST",
+        credentials: FETCH_CREDENTIALS,
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
           email: ($("led-auth-email")?.value || "").trim(),
@@ -412,9 +439,8 @@ function bindControls() {
         throw new Error("This account belongs to a different restaurant.");
       }
       state.token = data.access_token;
-      localStorage.setItem("rme_auth_token", data.access_token);
-      if (data.user) localStorage.setItem("rme_auth_user", JSON.stringify(data.user));
-      if (data.restaurant) localStorage.setItem("rme_auth_restaurant", JSON.stringify(data.restaurant));
+      state.cookieAuthenticated = true;
+      state.sessionRestaurantId = data.restaurant?.id || restaurantId;
       $("led-auth-form").reset();
       $("led-auth-modal")?.close();
       updateKitchenAuthButton();
@@ -429,16 +455,12 @@ function bindControls() {
 }
 
 bindControls();
+updateModeButton();
+updateFullscreenButton();
 updateKitchenAuthButton();
-if (!hasKitchenAccess()) {
-  tryAutoConnect().then(() => {
-    updateKitchenAuthButton();
-    renderBoard();
-  });
-}
 updateClock();
 setInterval(updateClock, 1000);
 setInterval(updateElapsedClocks, 1000);
+checkExistingKitchenSession();
 fetchBoard();
 setInterval(fetchBoard, POLL_MS);
-

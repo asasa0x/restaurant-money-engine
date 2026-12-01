@@ -192,6 +192,37 @@ class TestMenuScanAndBulkManagement(unittest.TestCase):
         self.assertEqual(res_del.status_code, 200)
         self.assertIn("deleted", res_del.get_json()["message"])
 
+    @patch("backend.routes.menu.supabase")
+    @patch("backend.middleware.auth.supabase")
+    def test_put_description_only_unpacks_existing_name_without_error(self, mock_auth_sb, mock_menu_sb):
+        """Regression test: PUT /api/v1/menu/<id> with description only must not raise NameError."""
+        self._mock_auth(mock_auth_sb, restaurant_id="rest-pizza-club-001")
+
+        mock_menu_sb.table.return_value.select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value = MagicMock(
+            data=[{"name": "Zinger Burger :: Old Desc"}]
+        )
+        mock_menu_sb.table.return_value.update.return_value.eq.return_value.eq.return_value.execute.return_value = MagicMock(
+            data=[{
+                "id": "item-uuid-99",
+                "restaurant_id": "rest-pizza-club-001",
+                "name": "Zinger Burger :: Crispy Fresh Fillet",
+                "category": "Burger",
+                "selling_price": 320.0,
+                "cost_price": 100.0,
+                "is_active": True,
+            }]
+        )
+
+        res = self.client.put(
+            "/api/v1/menu/item-uuid-99",
+            json={"description": "Crispy Fresh Fillet"},
+            headers={"Authorization": "Bearer valid-jwt"},
+        )
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()["data"]
+        self.assertEqual(data["name"], "Zinger Burger")
+        self.assertEqual(data["description"], "Crispy Fresh Fillet")
+
     def test_pizza_club_menu_is_not_hardcoded_in_app_code(self):
         """Ensure Pizza Club Sargodha menu items are not hardcoded in backend or frontend code."""
         app_files = list((BASE_DIR / "backend").rglob("*.py")) + list((BASE_DIR / "frontend").rglob("*.js"))
